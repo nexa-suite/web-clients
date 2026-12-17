@@ -1,0 +1,87 @@
+<nexa-surface>
+  <section aria-labelledby="role-tools-title">
+    <header>
+      <div>
+        <h2 id="role-tools-title">Herramientas por rol</h2>
+        <p>Estos cambios se aplican al espacio actual. Una persona puede conservar el acceso a través de otro rol.</p>
+      </div>
+      <nexa-button variant="secondary" [disabled]="busy() || !!pending()" (click)="request()">Actualizar roles</nexa-button>
+    </header>
+    @if (error(); as message) {
+      <p role="alert">{{ message }}</p>
+    } @else if (busy() && !pending()) {
+      <p role="status">Consultando accesos…</p>
+    } @else {
+      @if (groups().length) {
+        <fieldset class="filters" aria-label="Filtrar herramientas" [disabled]="busy() || !!pending()">
+          <label>Rol
+            <select #role (change)="roleFilter.set(role.value)">
+              <option value="" [selected]="!roleFilter()">Todos los roles</option>
+              @for (group of groups(); track group.role) {
+                <option [value]="group.role" [selected]="roleFilter() === group.role">{{ group.label }}</option>
+              }
+            </select>
+          </label>
+          <label>Buscar herramienta
+            <input #query type="search" placeholder="Catálogo, crédito, documentos…"
+              [value]="search()" (input)="search.set(query.value)">
+          </label>
+          <label class="disabled-only">
+            <input #inactive type="checkbox" [checked]="disabledOnly()" (change)="disabledOnly.set(inactive.checked)">
+            Solo desactivadas
+          </label>
+        </fieldset>
+        <div class="results">
+          <p aria-live="polite">{{ matchCount() }} {{ matchCount() === 1 ? 'resultado' : 'resultados' }}</p>
+          @if (search() || roleFilter() || disabledOnly()) {
+            <button type="button" [disabled]="busy() || !!pending()" (click)="clearFilters()">Limpiar filtros</button>
+          }
+        </div>
+      }
+      <div class="roles">
+        @for (group of matches(); track group.role) {
+          <section class="role" [attr.aria-label]="group.label">
+            <div class="role-title">
+              <h3>{{ group.label }}</h3>
+              <p>{{ group.enabled }} de {{ group.total }} activas en el rol</p>
+            </div>
+            @for (tool of group.tools; track tool.permission) {
+              <button type="button" role="switch" [attr.aria-checked]="tool.enabled"
+                [attr.data-testid]="'role-tool-' + tool.role + '-' + tool.permission"
+                [disabled]="busy() || !!pending()" (click)="preview(tool)">
+                <span>{{ labels[tool.permission] }}</span>
+                <span class="track" aria-hidden="true"></span>
+              </button>
+              @if (pending() === tool) {
+                <div class="preview">
+                  <div role="status">
+                    <strong>{{ tool.enabled ? 'Desactivar' : 'Activar' }} para {{ group.label }}</strong>
+                    <p>{{ labels[tool.permission] }}</p>
+                    @if (tool.role === 'SALES' && tool.permission === 'catalog.read' && tool.enabled) {
+                      <p>Ventas también dejará de consultar promociones con este rol.</p>
+                    } @else if (tool.permission === 'inventory.receive' && tool.enabled) {
+                      <p>También se bloquean el registro de temperatura y las discrepancias de recepción.</p>
+                    } @else if (tool.permission === 'inventory.adjust' && tool.enabled) {
+                      <p>El equipo podrá contar existencias, pero no corregir cantidades ni sustituir lotes.</p>
+                    } @else if (tool.permission === 'document.upload' && tool.role === 'WAREHOUSE' && tool.enabled) {
+                      <p>Las recepciones que exijan adjuntar una evidencia necesitarán a otra persona autorizada.</p>
+                    }
+                  </div>
+                  <div class="actions">
+                    <nexa-button [loading]="busy()" [disabled]="busy()" (click)="request(tool)">Confirmar cambio</nexa-button>
+                    <nexa-button variant="secondary" [disabled]="busy()" (click)="pending.set(null)">Cancelar</nexa-button>
+                  </div>
+                </div>
+              }
+            }
+          </section>
+        } @empty {
+          <p>{{ groups().length ? 'Ninguna herramienta coincide con los filtros.' : 'No hay herramientas configurables para los roles de este espacio.' }}</p>
+        }
+      </div>
+    }
+    @if (notice(); as message) {
+      <p role="status">{{ message }}</p>
+    }
+  </section>
+</nexa-surface>

@@ -1,0 +1,83 @@
+fieldset {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--nexa-space-3);
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+legend {
+  padding: 0;
+  font-weight: 600;
+  margin-block-end: var(--nexa-space-2);
+}
+.week-heading, .week-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--nexa-space-2);
+}
+.week-heading {
+  flex-wrap: wrap;
+  color: var(--nexa-color-text-secondary);
+  font-size: var(--nexa-font-size-sm);
+}
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--nexa-space-1);
+}
+button {
+  display: grid;
+  justify-items: center;
+  gap: var(--nexa-space-1);
+  min-block-size: 2.5rem;
+  padding: var(--nexa-space-2);
+  border-radius: var(--nexa-radius-control);
+  border: 1px solid var(--nexa-color-border-default);
+  color: var(--nexa-color-text-primary);
+  background: var(--nexa-surface-card);
+  cursor: pointer;
+  font: inherit;
+  &:hover:enabled {
+    border-color: var(--nexa-color-primary-600);
+    color: var(--nexa-color-primary-700);
+    background: var(--nexa-color-primary-subtle-background);
+  }
+  &[aria-pressed="true"] {
+    border-color: var(--nexa-color-primary-700);
+    color: var(--nexa-color-primary-700);
+    background: var(--nexa-color-primary-50);
+  }
+  &:disabled { cursor: default; opacity: .65; }
+}
+.week button {
+  padding-inline: 0;
+  span { font-size: var(--nexa-font-size-xs); }
+  strong { font-size: var(--nexa-font-size-lg); }
+}
+.week-nav button { place-items: center; min-inline-size: 2.5rem; }
+.window-edges, .edge {
+  display: grid;
+  gap: var(--nexa-space-2);
+}
+.window-edges { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.edge {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: var(--nexa-space-2);
+  background: var(--nexa-color-surface-subtle);
+  border-radius: var(--nexa-radius-control);
+}
+label { display: grid; gap: var(--nexa-space-1); min-width: 0; font-size: var(--nexa-font-size-sm); }
+input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: var(--nexa-space-1) var(--nexa-space-2);
+  color: var(--nexa-color-text-primary);
+  background: var(--nexa-surface-card);
+  border: 1px solid var(--nexa-color-border-default);
+  border-radius: var(--nexa-radius-control);
+  font: inherit;
+}
+p { margin: 0; color: var(--nexa-color-danger-text); font-size: var(--nexa-font-size-sm); }

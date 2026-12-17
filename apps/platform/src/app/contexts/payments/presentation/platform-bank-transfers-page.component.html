@@ -1,0 +1,76 @@
+<section class="bank-transfers" aria-labelledby="bank-transfers-title">
+  <header class="bank-transfers__row">
+    <h1 id="bank-transfers-title">Bank transfers</h1>
+    <nexa-button variant="secondary" (click)="load(list()?.page?.page ?? 0)" [disabled]="loading() || saving()">
+      Refresh
+    </nexa-button>
+  </header>
+
+  <div class="bank-transfers__actions" role="group" aria-label="Transfer status">
+    @for (filter of filters; track filter.value) {
+      <button type="button" class="bank-transfers__filter" [attr.aria-pressed]="status() === filter.value"
+        [disabled]="saving()" (click)="selectFilter(filter.value)">{{ filter.label }}</button>
+    }
+  </div>
+
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (feedback()) { <p role="status">{{ feedback() }}</p> }
+  @if (loading()) { <p role="status">Loading bank transfers…</p> }
+
+  @if (list()?.page; as page) {
+    @for (payment of page.items; track payment.id) {
+      <nexa-surface tone="default">
+        <article class="bank-transfers__card">
+          <div class="bank-transfers__row">
+            <h2>{{ payment.reference ?? payment.id }}</h2>
+            <nexa-status-chip [tone]="payment.status === 'SUCCEEDED' ? 'success' : payment.status === 'FAILED' ? 'danger' : 'warning'">
+              {{ payment.status === 'SUCCEEDED' ? 'Confirmed' : payment.status === 'FAILED' ? 'Rejected' : 'Pending review' }}
+            </nexa-status-chip>
+          </div>
+          <dl class="bank-transfers__facts">
+            <div><dt>Amount</dt><dd>{{ payment.amount | currency: payment.currency }}</dd></div>
+            <div><dt>Reported</dt><dd>{{ payment.createdAt | date: 'medium' }}</dd></div>
+            <div><dt>Receivable</dt><dd>{{ payment.receivableNumber ?? payment.receivableId }}</dd></div>
+            @if (payment.reviewReason) { <div><dt>Review reason</dt><dd>{{ payment.reviewReason }}</dd></div> }
+          </dl>
+          <div class="bank-transfers__actions">
+            @if (payment.status === "PROCESSING") {
+              <nexa-button (click)="select(payment, 'approve')" [disabled]="loading() || saving()">Review approval</nexa-button>
+              <nexa-button variant="secondary" (click)="select(payment, 'reject')" [disabled]="loading() || saving()">Review rejection</nexa-button>
+            } @else if (payment.status === "FAILED") {
+              <nexa-button (click)="select(payment, 'reconcile')" [disabled]="loading() || saving()">Review reconciliation</nexa-button>
+            }
+          </div>
+          @if (selected(); as review) {
+            @if (review.payment.id === payment.id) {
+              <div class="bank-transfers__confirmation">
+                @if (review.action === 'reject') {
+                  <label for="transfer-review-reason">Rejection reason</label>
+                  <textarea id="transfer-review-reason" rows="3" maxlength="1000" [value]="reason()"
+                    [disabled]="saving()" (input)="reason.set($any($event.target).value)"></textarea>
+                } @else {
+                  <p>Confirm only after matching the transfer reference and amount to the bank statement.</p>
+                }
+                <div class="bank-transfers__actions">
+                  <nexa-button (click)="confirm()" [disabled]="saving()">
+                    {{ review.action === 'reject' ? 'Reject transfer' : 'Confirm transfer' }}
+                  </nexa-button>
+                  <nexa-button variant="secondary" (click)="selected.set(null)" [disabled]="saving()">Cancel</nexa-button>
+                </div>
+              </div>
+            }
+          }
+        </article>
+      </nexa-surface>
+    } @empty {
+      @if (!loading()) { <p>No bank transfers match this status.</p> }
+    }
+    @if (page.total > page.size) {
+      <nav class="bank-transfers__actions" aria-label="Bank transfers pagination">
+        <nexa-button variant="secondary" [disabled]="page.page === 0 || loading() || saving()" (click)="load(page.page - 1)">Previous</nexa-button>
+        <span>Page {{ page.page + 1 }}</span>
+        <nexa-button variant="secondary" [disabled]="(page.page + 1) * page.size >= page.total || loading() || saving()" (click)="load(page.page + 1)">Next</nexa-button>
+      </nav>
+    }
+  }
+</section>

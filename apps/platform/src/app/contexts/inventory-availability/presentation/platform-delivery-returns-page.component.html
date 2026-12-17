@@ -1,0 +1,123 @@
+<main class="returns-page">
+  <header class="returns-header">
+    <div>
+      <a routerLink="/inventory">Back to inventory</a>
+      <h1>Delivery returns</h1>
+      <p>Record the goods that physically arrived. Received quantities stay in HOLD until inspection.</p>
+    </div>
+    <nexa-button appearance="secondary" [disabled]="locked()" (click)="store.load()">Refresh returns</nexa-button>
+  </header>
+
+  @if (store.notice()) {
+    <p role="status">{{ store.notice() }}</p>
+  }
+  @if (store.error()) {
+    <p role="alert">{{ store.error() }}</p>
+  }
+  @if (store.pending()) {
+    <nexa-button appearance="secondary" [disabled]="store.sending()" (click)="retry()">Retry operation</nexa-button>
+  }
+  @if (store.reading() && !store.result()) {
+    <p role="status">Loading delivery returns…</p>
+  }
+
+  @if (store.result(); as result) {
+    <div class="returns-columns">
+      <nexa-surface class="returns-panel" role="region" aria-labelledby="pending-returns-title">
+        <h2 id="pending-returns-title">Awaiting receipt</h2>
+        @for (candidate of result.candidates; track candidate.attemptId + candidate.allocationLineId) {
+          <article>
+            <h3>{{ candidate.orderNumber }} · {{ candidate.skuCode }}</h3>
+            <p>{{ candidate.warehouseName }} · Lot {{ candidate.batchNumber }}</p>
+            <p>Up to {{ candidate.maximumQuantity }} {{ candidate.unit }} pending</p>
+            @if (store.hasPermission("inventory.receive")) {
+              <nexa-button appearance="secondary" [disabled]="locked()" (click)="select({ type: 'candidate', row: candidate })">
+                Open receipt
+              </nexa-button>
+            }
+            @if (activeSelection(); as selected) {
+              @if (selected.type === "candidate" && selected.row === candidate) {
+                <form (ngSubmit)="submit(selected)">
+                  <label>
+                    Returned quantity
+                    <input name="quantity" inputmode="decimal" required maxlength="20"
+                      [ngModel]="quantity()" (ngModelChange)="quantity.set($event)" [disabled]="locked()" />
+                  </label>
+                  <label>
+                    Receiving condition
+                    <textarea name="condition" required maxlength="500"
+                      [ngModel]="reason()" (ngModelChange)="reason.set($event)" [disabled]="locked()"></textarea>
+                  </label>
+                  <p>Segregate this lot before confirming receipt.</p>
+                  <nexa-button type="submit" [disabled]="locked() || !quantity().trim() || !reason().trim()">Receive into HOLD</nexa-button>
+                </form>
+              }
+            }
+          </article>
+        } @empty {
+          <p>No goods await receipt on this page.</p>
+        }
+      </nexa-surface>
+
+      <nexa-surface class="returns-panel" role="region" aria-labelledby="received-returns-title">
+        <h2 id="received-returns-title">Return receipts</h2>
+        @for (receipt of result.receipts; track receipt.id) {
+          <article>
+            <div class="return-heading">
+              <h3>{{ receipt.orderNumber }} · {{ receipt.skuCode }}</h3>
+              <nexa-status-chip [tone]="receipt.status === 'HOLD' ? 'warning' : 'neutral'">
+                {{ statusLabel[receipt.status] }}
+              </nexa-status-chip>
+            </div>
+            <p>{{ receipt.quantity }} {{ receipt.unit }} · Lot {{ receipt.batchNumber }} · {{ receipt.warehouseName }}</p>
+            <p>Received {{ receipt.receivedAt | date: "medium" }} · {{ receipt.reason }}</p>
+            @if (receipt.dispositionReason) {
+              <p>Inspection notes · {{ receipt.dispositionReason }}</p>
+            }
+            @if (availableDecisions(receipt).length) {
+              <nexa-button appearance="secondary" [disabled]="locked()" (click)="select({ type: 'receipt', row: receipt })">
+                Inspect receipt
+              </nexa-button>
+            }
+            @if (activeSelection(); as selected) {
+              @if (selected.type === "receipt" && selected.row === receipt) {
+                <form (ngSubmit)="submit(selected)">
+                  <label>
+                    Decision
+                    <select name="decision" required [ngModel]="decision()"
+                      (ngModelChange)="decision.set($event)" [disabled]="locked()">
+                      <option value="">Select decision</option>
+                      @for (option of availableDecisions(receipt); track option.value) {
+                        <option [value]="option.value">{{ option.label }}</option>
+                      }
+                    </select>
+                  </label>
+                  @if (!receipt.releaseAllowed) {
+                    <p>Release to sellable stock is unavailable for this receipt.</p>
+                  }
+                  <label>
+                    Inspection notes
+                    <textarea name="inspection" required maxlength="500"
+                      [ngModel]="reason()" (ngModelChange)="reason.set($event)" [disabled]="locked()"></textarea>
+                  </label>
+                  <nexa-button type="submit" [disabled]="locked() || !decision() || !reason().trim()">Record disposition</nexa-button>
+                </form>
+              }
+            }
+          </article>
+        } @empty {
+          <p>No receipts on this page.</p>
+        }
+      </nexa-surface>
+    </div>
+    @if (store.page() || result.hasNext) {
+      <nav aria-label="Delivery return pages">
+        <nexa-button appearance="secondary" [disabled]="locked() || store.page() === 0"
+          (click)="store.load(store.page() - 1)">Previous</nexa-button>
+        <span>Page {{ store.page() + 1 }}</span>
+        <nexa-button appearance="secondary" [disabled]="locked() || !result.hasNext"
+          (click)="store.load(store.page() + 1)">Next</nexa-button>
+      </nav>
+    }
+  }
+</main>

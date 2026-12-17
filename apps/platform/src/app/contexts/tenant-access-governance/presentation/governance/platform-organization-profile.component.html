@@ -1,0 +1,43 @@
+<section class="platform-governance-page" aria-labelledby="organization-title">
+  <header class="profile-heading">
+    <div>
+      <h1 id="organization-title">Perfil de la empresa</h1>
+      <p>El nombre comercial y el logo identifican el espacio de tu equipo y de tus compradores.</p>
+    </div>
+    <nexa-button variant="quiet" [disabled]="busy() || readingLogo()" (click)="reload()">Actualizar</nexa-button>
+  </header>
+  @if (problem()) { <p role="alert">{{ problem() }}</p> }
+  @if (status()) { <p role="status">{{ status() }}</p> }
+  @if (form(); as fields) {
+    <form ngNativeValidate class="profile-form" (ngSubmit)="save(fields)">
+      <fieldset class="profile-card" [disabled]="busy()">
+        <legend>Identidad visual</legend>
+        <div class="profile-mark">
+          @if (preview(); as image) {
+            <img [src]="image" alt="Logo de la empresa" width="72" height="72">
+          } @else {
+            <span aria-hidden="true">{{ fields.displayName.slice(0, 2).toUpperCase() }}</span>
+          }
+        </div>
+        <label>Logo de la empresa <input type="file" accept="image/png" (change)="selectLogo(logoPicker)" #logoPicker></label>
+        <small>PNG de hasta 512 × 512 píxeles y 64 KB.</small>
+        @if (logo()) {
+          <nexa-button variant="quiet" [disabled]="busy() || readingLogo()" (click)="logo.set(null)">Quitar logo</nexa-button>
+        }
+        <label>Nombre comercial <input name="displayName" maxlength="160" required [(ngModel)]="fields.displayName"></label>
+      </fieldset>
+      <fieldset class="profile-card" [disabled]="busy()">
+        <legend>Datos de la empresa</legend>
+        <label>Razón social <input name="legalName" maxlength="160" required [(ngModel)]="fields.legalName"></label>
+        <label>RUC <input name="ruc" maxlength="11" inputmode="numeric" pattern="[0-9]{11}" [(ngModel)]="fields.ruc"></label>
+        <label>Actividad <input name="activity" maxlength="80" required [(ngModel)]="fields.operationCategory"></label>
+        <label>Domicilio fiscal <input name="addressLine" maxlength="240" [(ngModel)]="fields.addressLine"></label>
+      </fieldset>
+      <div class="profile-actions">
+        <nexa-button type="submit" [loading]="busy()" [disabled]="readingLogo()">Guardar cambios</nexa-button>
+      </div>
+    </form>
+  } @else if (busy()) {
+    <p role="status">Cargando perfil…</p>
+  }
+</section>

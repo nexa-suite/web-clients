@@ -1,0 +1,371 @@
+<section class="operations-overview" aria-labelledby="operations-overview-title">
+  <header class="operations-overview__heading">
+    <div class="operations-overview__heading-copy">
+      <h1 id="operations-overview-title">Operations overview</h1>
+      @if (state(); as overview) {
+        @if (overview.status === 'ready' && overview.mode === 'warehouse') {
+          <p>Warehouse inventory lots, FEFO alerts and active order preparation.</p>
+        } @else {
+          <p>Warehouse activity, dispatch progress and delivery exceptions.</p>
+        }
+      } @else {
+        <p>Warehouse activity, dispatch progress and delivery exceptions.</p>
+      }
+    </div>
+    @if (state(); as overview) {
+      @if (overview.status === 'ready') {
+        <div class="operations-overview__actions">
+          <nexa-button variant="primary" size="compact" [routerLink]="overview.primaryCtaRoute">
+            <i class="pi {{ overview.primaryCtaIcon }}" aria-hidden="true"></i>
+            {{ overview.primaryCtaLabel }}
+          </nexa-button>
+          <nexa-button variant="secondary" size="compact" (click)="refresh()">
+            <i class="pi pi-refresh" aria-hidden="true"></i> Refresh
+          </nexa-button>
+        </div>
+      }
+    }
+  </header>
+
+  @let overview = state();
+  @switch (overview.status) {
+    @case ('loading') {
+      <div class="operations-overview__state" role="status" aria-live="polite">
+        <span class="operations-overview__spinner" aria-hidden="true"></span>
+        <p>Loading operational overview…</p>
+      </div>
+      <nexa-loading-skeleton height="3.5rem" ariaLabel="Loading operational overview" />
+    }
+    @case ('error') {
+      <div class="operations-overview__state operations-overview__state--error" role="alert">
+        <div>
+          <h2>Overview unavailable</h2>
+          <p>{{ overview.message }}</p>
+        </div>
+        @if (overview.retryable) {
+          <nexa-button variant="secondary" size="compact" (click)="refresh()">Try again</nexa-button>
+        }
+      </div>
+    }
+    @case ('ready') {
+      <div class="operations-banner" data-testid="operations-action-banner">
+        <div class="operations-banner__copy">
+          <div class="operations-banner__eyebrow-row">
+            <span class="operations-status-dot" data-tone="info" aria-hidden="true"></span>
+            <span class="operations-banner__eyebrow">{{ overview.bannerEyebrow }}</span>
+          </div>
+          <p class="operations-banner__title">{{ overview.bannerTitle }}</p>
+          <p class="operations-banner__note">{{ overview.bannerNote }}</p>
+          <p class="operations-banner__guidance">
+            @if (overview.mode === 'warehouse') {
+              Review blocked or zero-stock lots first, verify FEFO rotation windows, and complete warehouse picking evidence for confirmed orders.
+            } @else {
+              Resolve attention-flagged orders before route dispatch, monitor cold-chain incidents, and follow up on pending proof of delivery.
+            }
+          </p>
+        </div>
+      </div>
+
+      @if (overview.emptyWorkspace) {
+        <p class="operations-overview__empty-note" role="status" data-testid="operations-empty-workspace">
+          No operational activity is currently recorded in this workspace.
+        </p>
+      }
+
+      <div class="operations-kpi-grid" data-testid="operations-kpi-grid">
+        @for (card of overview.kpis; track card.id) {
+          <a class="operations-kpi-card" [attr.data-tone]="card.tone" [routerLink]="card.route">
+            <div class="operations-kpi-card__top">
+              <span class="operations-kpi-card__label">
+                <i class="pi {{ card.icon }}" aria-hidden="true"></i>
+                {{ card.label }}
+              </span>
+              <span class="operations-kpi-card__badge" aria-hidden="true">
+                <i class="pi {{ card.icon }}"></i>
+              </span>
+            </div>
+            <strong class="operations-kpi-card__value">{{ card.value.toLocaleString() }}</strong>
+            <div class="operations-kpi-card__foot">
+              <span class="operations-kpi-card__subtitle">{{ card.subtitle }}</span>
+              <i class="pi pi-arrow-right" aria-hidden="true"></i>
+            </div>
+          </a>
+        }
+      </div>
+
+      <div class="operations-grid" data-testid="operations-attention-section">
+        <section class="operations-panel span-7" aria-labelledby="operations-work-heading">
+          <div class="operations-panel__head">
+            <div>
+              <h2 id="operations-work-heading">{{ overview.workHeading }}</h2>
+              <p>{{ overview.workSubtitle }}</p>
+            </div>
+          </div>
+          <div class="operations-panel__body">
+            @if (overview.workStatus === 'loading') {
+              <p class="operations-note-box" role="status">Loading orders…</p>
+            } @else if (overview.workStatus === 'unavailable') {
+              <div class="operations-note-box operations-queue-notice">
+                <p role="status">Some orders could not be loaded.</p>
+                @if (overview.workRows.length === 0) {
+                  <nexa-button variant="secondary" size="compact" (click)="refresh()">Retry queue</nexa-button>
+                }
+              </div>
+            }
+            @if (overview.workRows.length) {
+              <div class="operations-table-wrap">
+                <table class="operations-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Order</th>
+                      <th scope="col">{{ overview.mode === 'warehouse' ? 'Scope' : 'Customer' }}</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">
+                        {{ overview.mode === 'warehouse' ? 'Schedule / Info' : 'Missing to advance' }}
+                      </th>
+                      <th scope="col"><span class="sr-only">Action</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of overview.workRows; track row.id) {
+                      <tr [class.operations-row--attention]="row.needsAttention">
+                        <td data-label="Order">
+                          <div class="operations-ref-cell">
+                            <span
+                              class="operations-status-dot"
+                              [attr.data-tone]="row.needsAttention ? 'warning' : row.stage.tone"
+                              aria-hidden="true"
+                            ></span>
+                            <span class="operations-mono">{{ row.code }}</span>
+                          </div>
+                        </td>
+                        <td [attr.data-label]="overview.mode === 'warehouse' ? 'Scope' : 'Customer'">
+                          <span class="operations-primary-cell">{{ row.primaryText }}</span>
+                        </td>
+                        <td data-label="Status">
+                          <div class="operations-badge-group">
+                            <span class="operations-badge" [attr.data-tone]="row.stage.tone">
+                              <i class="pi {{ row.stage.icon }}" aria-hidden="true"></i>
+                              {{ row.stage.label }}
+                            </span>
+                            @if (row.secondaryBadge; as secondary) {
+                              <span class="operations-badge" [attr.data-tone]="secondary.tone">
+                                <i class="pi {{ secondary.icon }}" aria-hidden="true"></i>
+                                {{ secondary.label }}
+                              </span>
+                            }
+                          </div>
+                        </td>
+                        <td
+                          [attr.data-label]="overview.mode === 'warehouse' ? 'Schedule / Info' : 'Missing to advance'"
+                          [class.operations-table__missing-cell]="overview.mode !== 'warehouse'"
+                        >
+                          @if (overview.mode === 'warehouse') {
+                            <span class="operations-muted">{{ row.metaText }}</span>
+                          } @else if (row.missingSteps.length) {
+                            <ul class="operations-missing-list">
+                              @for (step of row.missingSteps; track step) {
+                                <li
+                                  class="operations-missing-pill"
+                                  [class.operations-missing-pill--urgent]="row.needsAttention && (step.includes('allocation') || step.includes('picking'))"
+                                  [class.operations-missing-pill--ready]="!row.needsAttention"
+                                >
+                                  <i
+                                    class="pi"
+                                    [class.pi-exclamation-circle]="row.needsAttention"
+                                    [class.pi-arrow-right]="!row.needsAttention"
+                                    aria-hidden="true"
+                                  ></i>
+                                  <span>{{ step }}</span>
+                                </li>
+                              }
+                            </ul>
+                          } @else {
+                            <span class="operations-ready-note">
+                              <span class="operations-status-dot" data-tone="success" aria-hidden="true"></span>
+                              <span>Ready for route · {{ row.metaText }}</span>
+                            </span>
+                          }
+                        </td>
+                        <td class="operations-table__action-cell">
+                          <a
+                            class="operations-row-cta"
+                            [routerLink]="row.route"
+                            [queryParams]="row.dispatchFulfillmentId ? { dispatch: row.dispatchFulfillmentId } : null"
+                            [attr.aria-label]="row.actionLabel + ' ' + row.code"
+                          >
+                            {{ row.actionLabel }}
+                            <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                          </a>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else if (overview.workStatus === 'ready') {
+              <p class="operations-note-box">
+                No active items are currently queued in this board.
+              </p>
+            }
+          </div>
+        </section>
+
+        <section class="operations-panel span-5" aria-labelledby="operations-alerts-heading">
+          <div class="operations-panel__head">
+            <div>
+              <h2 id="operations-alerts-heading">{{ overview.alertsHeading }}</h2>
+              <p>
+                {{
+                  overview.mode === 'warehouse'
+                    ? 'Critical stock, blocked lots and upcoming FEFO expirations.'
+                    : 'Live exceptions, cold-chain flags and dispatch blockers.'
+                }}
+              </p>
+            </div>
+          </div>
+          <div class="operations-panel__body operations-stack">
+            @if (overview.alerts.length) {
+              <ul class="operations-alert-list">
+                @for (alert of overview.alerts; track alert.id) {
+                  <li class="operations-alert-item">
+                    <span
+                      class="operations-status-dot"
+                      [attr.data-tone]="alert.badge.tone"
+                      aria-hidden="true"
+                    ></span>
+                    <div class="operations-alert-item__copy">
+                      <a [routerLink]="alert.route" class="operations-alert-item__title">{{ alert.title }}</a>
+                      <span class="operations-alert-item__desc">{{ alert.description }}</span>
+                    </div>
+                    <span class="operations-badge" [attr.data-tone]="alert.badge.tone">
+                      <i class="pi {{ alert.badge.icon }}" aria-hidden="true"></i>
+                      {{ alert.badge.label }}
+                    </span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="operations-note-box">
+                No operational alerts require attention right now.
+              </p>
+            }
+            @if (overview.mode === 'dispatch') {
+              <p class="operations-scope-note" data-testid="operations-dispatch-scope-note">
+                <i class="pi pi-info-circle" aria-hidden="true"></i>
+                <span>
+                  Lot stock levels and FEFO expiry alerts are managed in the Warehouse view.
+                </span>
+              </p>
+            }
+          </div>
+        </section>
+      </div>
+
+      @if (overview.mode !== 'dispatch') {
+        <section
+          class="operations-panel"
+          aria-labelledby="operations-quick-actions-heading"
+          data-testid="operations-quick-actions"
+        >
+          <div class="operations-panel__head">
+            <div>
+              <h2 id="operations-quick-actions-heading">Quick actions</h2>
+              <p>Direct access to authorized warehouse and fulfillment workflows.</p>
+            </div>
+          </div>
+          <div class="operations-panel__body">
+            <div class="operations-quick-grid">
+              <a class="operations-quick-tile" data-tone="info" routerLink="/inventory">
+                <div class="operations-quick-tile__top">
+                  <span class="operations-quick-tile__badge" aria-hidden="true">
+                    <i class="pi pi-database"></i>
+                  </span>
+                  <i class="pi pi-arrow-right operations-quick-tile__arrow" aria-hidden="true"></i>
+                </div>
+                <div class="operations-quick-tile__copy">
+                  <strong class="operations-quick-tile__label">Inventory &amp; FEFO lots</strong>
+                  <span class="operations-quick-tile__desc">
+                    Inspect lot availability, quarantine blocks, receiving and FEFO expiration windows.
+                  </span>
+                </div>
+              </a>
+
+              <a class="operations-quick-tile" data-tone="dispatch" routerLink="/fulfillment-delivery">
+                <div class="operations-quick-tile__top">
+                  <span class="operations-quick-tile__badge" aria-hidden="true">
+                    <i class="pi {{ overview.mode === 'combined' ? 'pi-truck' : 'pi-box' }}"></i>
+                  </span>
+                  <i class="pi pi-arrow-right operations-quick-tile__arrow" aria-hidden="true"></i>
+                </div>
+                <div class="operations-quick-tile__copy">
+                  <strong class="operations-quick-tile__label">
+                    {{ overview.mode === 'combined' ? 'Fulfillment & dispatch' : 'Warehouse fulfillment' }}
+                  </strong>
+                  <span class="operations-quick-tile__desc">
+                    {{
+                      overview.mode === 'combined'
+                        ? 'Coordinate order picking, staging, delivery windows and POD confirmation.'
+                        : 'Start order preparation, record picking evidence and stage confirmed handoffs.'
+                    }}
+                  </span>
+                </div>
+              </a>
+
+              @if (overview.mode === 'combined') {
+                <a class="operations-quick-tile" data-tone="warning" routerLink="/operations/exceptions">
+                  <div class="operations-quick-tile__top">
+                    <span class="operations-quick-tile__badge" aria-hidden="true">
+                      <i class="pi pi-exclamation-triangle"></i>
+                    </span>
+                    <i class="pi pi-arrow-right operations-quick-tile__arrow" aria-hidden="true"></i>
+                  </div>
+                  <div class="operations-quick-tile__copy">
+                    <strong class="operations-quick-tile__label">Delivery exceptions</strong>
+                    <span class="operations-quick-tile__desc">
+                      Coordinate active cold-chain deviations and transport incident follow-up.
+                    </span>
+                  </div>
+                </a>
+              }
+            </div>
+          </div>
+        </section>
+      }
+
+      @if (metricGroups().length) {
+        <section class="operations-panel" aria-labelledby="operations-stage-status-heading">
+          <div class="operations-panel__head">
+            <div>
+              <h2 id="operations-stage-status-heading">Operational status by stage</h2>
+              <p>Current counts across warehouse preparation, active dispatches and delivery follow-up.</p>
+            </div>
+          </div>
+          <div class="operations-panel__body operations-breakdown">
+            @for (group of metricGroups(); track group.label) {
+              <section class="operations-overview__results">
+                <h2>{{ group.label }}</h2>
+                <div class="operations-overview__metrics">
+                  @for (metric of group.metrics; track metric.id) {
+                    <article class="operations-overview__metric" [attr.data-tone]="metric.tone">
+                      <dl>
+                        <dt>{{ metric.label }}</dt>
+                        <dd>{{ metric.value.toLocaleString() }}</dd>
+                      </dl>
+                      <i class="pi {{ metric.icon }} metric-icon" aria-hidden="true"></i>
+                    </article>
+                  }
+                </div>
+              </section>
+            }
+          </div>
+        </section>
+      }
+
+      <p class="operations-scope-note operations-route-note" data-testid="operations-route-note">
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        <span>Proof of delivery verification is integrated inside Fulfillment.</span>
+      </p>
+    }
+  }
+</section>

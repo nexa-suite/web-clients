@@ -1,0 +1,52 @@
+.bank-transfers {
+  display: grid;
+  gap: var(--nexa-space-4);
+  max-width: var(--nexa-layout-content-max);
+  margin-inline: auto;
+}
+
+.bank-transfers__row,
+.bank-transfers__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nexa-space-3);
+}
+
+.bank-transfers__row {
+  justify-content: space-between;
+}
+
+.bank-transfers__card,
+.bank-transfers__confirmation {
+  display: grid;
+  gap: var(--nexa-space-3);
+  padding: var(--nexa-space-4);
+  overflow-wrap: anywhere;
+}
+
+.bank-transfers__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--nexa-space-3);
+  margin: 0;
+}
+
+.bank-transfers__facts dd {
+  margin: 0;
+}
+
+.bank-transfers__filter,
+.bank-transfers__confirmation textarea {
+  font: inherit;
+  color: var(--nexa-color-text-primary);
+  background: var(--nexa-surface-info);
+  border: 1px solid var(--nexa-color-primary-600);
+  border-radius: var(--nexa-radius-md);
+  padding: var(--nexa-space-2) var(--nexa-space-3);
+}
+
+.bank-transfers__filter[aria-pressed="true"] {
+  font-weight: 700;
+  border-width: 2px;
+}

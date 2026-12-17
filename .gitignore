@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.angular/
+coverage/
+playwright-report/
+.playwright-cli/
+test-results/
+.DS_Store
+
+# Python tooling caches
+__pycache__/
+*.py[cod]

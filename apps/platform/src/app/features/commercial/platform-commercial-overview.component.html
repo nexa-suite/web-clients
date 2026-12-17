@@ -1,0 +1,596 @@
+@if (copy(); as headerCopy) {
+  <section
+    class="commercial-overview"
+    aria-labelledby="commercial-overview-title"
+    data-testid="commercial-dashboard"
+  >
+    <header class="commercial-header">
+      <div class="commercial-header__copy">
+        <h2 id="commercial-overview-title">{{ headerCopy.title }}</h2>
+        <p>{{ headerCopy.subtitle }}</p>
+      </div>
+      <div class="commercial-header__actions">
+        @if (snapshot(); as data) {
+          @for (action of data.headerActions; track action.id) {
+            <nexa-button
+              [variant]="action.primary ? 'primary' : 'secondary'"
+              size="compact"
+              [routerLink]="action.route"
+            >
+              <i class="pi {{ action.icon }}" aria-hidden="true"></i>
+              {{ action.label }}
+            </nexa-button>
+          }
+        }
+        <nexa-button variant="quiet" size="compact" (click)="refresh()">
+          <i class="pi pi-refresh" aria-hidden="true"></i>
+          Actualizar
+        </nexa-button>
+      </div>
+    </header>
+
+    @if (!leaseValid()) {
+      <div class="commercial-state" role="status" aria-live="polite">
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        <p>El contexto activo cambió antes de actualizar el tablero comercial.</p>
+      </div>
+    } @else if (loading()) {
+      <div class="commercial-loading" role="status" aria-live="polite">
+        <p class="commercial-loading__label">Cargando actividad comercial…</p>
+        <div class="commercial-kpi-grid">
+          <nexa-loading-skeleton height="7.75rem" ariaLabel="Cargando indicador comercial" />
+          <nexa-loading-skeleton height="7.75rem" ariaLabel="Cargando indicador comercial" />
+          <nexa-loading-skeleton height="7.75rem" ariaLabel="Cargando indicador comercial" />
+          <nexa-loading-skeleton height="7.75rem" ariaLabel="Cargando indicador comercial" />
+        </div>
+      </div>
+    } @else if (snapshot(); as data) {
+      <div class="commercial-banner" data-testid="commercial-action-banner">
+        <div class="commercial-banner__copy">
+          <div class="commercial-banner__eyebrow-row">
+            <span class="commercial-status-dot" data-tone="info" aria-hidden="true"></span>
+            <span class="commercial-banner__eyebrow">{{ headerCopy.eyebrow }}</span>
+          </div>
+          <p class="commercial-banner__title">{{ data.bannerTitle }}</p>
+          <p class="commercial-banner__note">{{ headerCopy.bannerNote }}</p>
+          <p class="commercial-banner__guidance">
+            @if (data.scope === 'bom') {
+              Coordina pedidos comprometidos, límites de crédito e incidencias de entrega desde un solo tablero operativo.
+            } @else if (data.scope === 'owner') {
+              Supervisa conversión de solicitudes, cartera comercial, emisión documental y trazabilidad de la empresa.
+            } @else {
+              Convierte solicitudes validadas en pedidos de venta y da seguimiento a tus cuentas de clientes asignadas.
+            }
+          </p>
+        </div>
+        @if (data.bannerAction; as cta) {
+          <nexa-button
+            variant="primary"
+            size="compact"
+            [routerLink]="cta.route"
+            class="commercial-banner__cta"
+          >
+            <i class="pi {{ cta.icon }}" aria-hidden="true"></i>
+            {{ cta.label }}
+          </nexa-button>
+        }
+      </div>
+
+      @if (data.primaryFailed) {
+        <div
+          class="commercial-error-banner"
+          role="alert"
+          data-testid="commercial-error-state"
+        >
+          <div class="commercial-error-banner__copy">
+            <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+            <p>No se pudieron cargar los indicadores comerciales en este momento.</p>
+          </div>
+          <nexa-button variant="secondary" size="compact" (click)="refresh()">
+            Reintentar
+          </nexa-button>
+        </div>
+      } @else if (data.emptyWorkspace) {
+        <div
+          class="commercial-empty-banner"
+          role="status"
+          data-testid="commercial-empty-workspace"
+        >
+          <i class="pi pi-inbox" aria-hidden="true"></i>
+          <p>Este espacio aún no registra actividad comercial en los módulos consultados.</p>
+        </div>
+      }
+
+      @if (data.kpis.length) {
+        <div class="commercial-kpi-grid" data-testid="commercial-kpi-grid">
+          @for (metric of data.kpis; track metric.id) {
+            <a
+              class="commercial-kpi-card"
+              [attr.data-tone]="metric.tone"
+              [routerLink]="metric.route"
+              [queryParams]="metric.queryParams ?? null"
+            >
+              <div class="commercial-kpi-card__top">
+                <span class="commercial-kpi-card__label">
+                  <i class="pi {{ metric.icon }}" aria-hidden="true"></i>
+                  {{ metric.label }}
+                </span>
+                <span class="commercial-kpi-card__badge" aria-hidden="true">
+                  <i class="pi {{ metric.icon }}"></i>
+                </span>
+              </div>
+              <div class="commercial-kpi-card__value">
+                @if (metric.count === null) {
+                  <span class="commercial-kpi-card__unavailable">Sin datos disponibles</span>
+                } @else {
+                  <strong>{{ metric.count.toLocaleString('es-PE') }}</strong>
+                }
+              </div>
+              <div class="commercial-kpi-card__foot">
+                <span class="commercial-kpi-card__subtitle">{{ metric.subtitle }}</span>
+                <i class="pi pi-arrow-right" aria-hidden="true"></i>
+              </div>
+            </a>
+          }
+        </div>
+      }
+
+      <div class="commercial-grid">
+        @if (data.priorityMode !== 'none') {
+          <section class="commercial-panel span-7" aria-labelledby="commercial-priority-heading">
+            <div class="commercial-panel__head">
+              <div>
+                <h3 id="commercial-priority-heading">{{ data.priorityHeading }}</h3>
+                <p>{{ data.prioritySubtitle }}</p>
+              </div>
+              @if (data.priorityViewAllRoute; as viewAllRoute) {
+                <a class="commercial-link-ghost" [routerLink]="viewAllRoute">
+                  Ver todo <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                </a>
+              }
+            </div>
+            <div class="commercial-panel__body">
+              @if (data.priorityUnavailable) {
+                <div class="commercial-error-box" role="alert">
+                  <p>No se pudo consultar la bandeja prioritaria en este momento.</p>
+                  <nexa-button variant="secondary" size="compact" (click)="refresh()">
+                    Reintentar
+                  </nexa-button>
+                </div>
+              } @else if (data.priorityRows.length) {
+                <div class="commercial-table-wrap">
+                  <table class="commercial-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Referencia</th>
+                        <th scope="col">Cuenta</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Detalle</th>
+                        <th scope="col">Entrega</th>
+                        <th scope="col"><span class="sr-only">Acción</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of data.priorityRows; track row.id) {
+                        <tr>
+                          <td data-label="Referencia">
+                            <div class="commercial-ref-cell">
+                              <span
+                                class="commercial-status-dot"
+                                [attr.data-tone]="row.status.tone"
+                                aria-hidden="true"
+                              ></span>
+                              <span class="commercial-mono">{{ row.code }}</span>
+                            </div>
+                          </td>
+                          <td data-label="Cuenta">
+                            <span class="commercial-account-name">{{ row.accountName }}</span>
+                          </td>
+                          <td data-label="Estado">
+                            <div class="commercial-badge-group">
+                              <span class="commercial-badge" [attr.data-tone]="row.status.tone">
+                                <i class="pi {{ row.status.icon }}" aria-hidden="true"></i>
+                                {{ row.status.label }}
+                              </span>
+                              @if (row.secondaryBadge; as prio) {
+                                <span class="commercial-badge" [attr.data-tone]="prio.tone">
+                                  <i class="pi {{ prio.icon }}" aria-hidden="true"></i>
+                                  {{ prio.label }}
+                                </span>
+                              }
+                            </div>
+                          </td>
+                          <td data-label="Detalle">
+                            <span class="commercial-tabular">{{ row.detailText }}</span>
+                          </td>
+                          <td data-label="Entrega">
+                            <span class="commercial-muted">{{ row.dateLabel }}</span>
+                          </td>
+                          <td class="commercial-table__action-cell">
+                            <a class="commercial-row-cta" [routerLink]="row.route">
+                              {{ row.actionLabel }}
+                              <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                            </a>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <a class="commercial-empty-cta" [routerLink]="data.priorityViewAllRoute || '/sales/orders'">
+                  <span class="commercial-empty-cta__icon" aria-hidden="true">
+                    <i class="pi pi-inbox"></i>
+                  </span>
+                  <span class="commercial-empty-cta__copy">
+                    <strong>{{ data.priorityHeading }}</strong>
+                    <span>No hay elementos pendientes en este momento. Abre el módulo para revisar el historial.</span>
+                  </span>
+                  <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                </a>
+              }
+            </div>
+          </section>
+        }
+
+        <section
+          class="commercial-panel"
+          [class.span-5]="data.priorityMode !== 'none'"
+          [class.span-12]="data.priorityMode === 'none'"
+          aria-labelledby="commercial-secondary-heading"
+        >
+          @if (data.secondaryKind === 'documents') {
+            <div class="commercial-panel__head">
+              <div>
+                <h3 id="commercial-secondary-heading">Documentos comerciales</h3>
+                <p>Seguimiento documental del espacio autorizado.</p>
+              </div>
+              <a class="commercial-link-ghost" routerLink="/documents">
+                Ver todo <i class="pi pi-arrow-right" aria-hidden="true"></i>
+              </a>
+            </div>
+            <div class="commercial-panel__body">
+              @if (data.documentsUnavailable) {
+                <div class="commercial-error-box" role="alert">
+                  <p>No se pudieron consultar los documentos comerciales.</p>
+                  <nexa-button variant="secondary" size="compact" (click)="refresh()">
+                    Reintentar
+                  </nexa-button>
+                </div>
+              } @else if (data.documents.length) {
+                <ul class="commercial-list">
+                  @for (doc of data.documents; track doc.id) {
+                    <li class="commercial-list__item">
+                      <span
+                        class="commercial-status-dot"
+                        [attr.data-tone]="doc.status.tone"
+                        aria-hidden="true"
+                      ></span>
+                      <div class="commercial-list__copy">
+                        <a class="commercial-list__title" [routerLink]="doc.route">{{ doc.title }}</a>
+                        <span class="commercial-list__sub">{{ doc.subtitle }}</span>
+                      </div>
+                      <span class="commercial-badge" [attr.data-tone]="doc.status.tone">
+                        <i class="pi {{ doc.status.icon }}" aria-hidden="true"></i>
+                        {{ doc.status.label }}
+                      </span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="commercial-note-box">
+                  No hay documentos comerciales pendientes en este espacio.
+                </p>
+              }
+            </div>
+          } @else if (data.secondaryKind === 'exceptions') {
+            <div class="commercial-panel__head">
+              <div>
+                <h3 id="commercial-secondary-heading">Incidencias operativas</h3>
+                <p>Excepciones de entrega disponibles para coordinación.</p>
+              </div>
+              <a class="commercial-link-ghost" routerLink="/operations/exceptions">
+                Ver todo <i class="pi pi-arrow-right" aria-hidden="true"></i>
+              </a>
+            </div>
+            <div class="commercial-panel__body commercial-stack">
+              @if (data.exceptionsUnavailable) {
+                <div class="commercial-error-box" role="alert">
+                  <p>No se pudieron consultar las incidencias operativas.</p>
+                  <nexa-button variant="secondary" size="compact" (click)="refresh()">
+                    Reintentar
+                  </nexa-button>
+                </div>
+              } @else if (data.exceptions.length) {
+                <ul class="commercial-list">
+                  @for (item of data.exceptions; track item.id) {
+                    <li class="commercial-list__item">
+                      <span
+                        class="commercial-status-dot"
+                        [attr.data-tone]="item.severity.tone"
+                        aria-hidden="true"
+                      ></span>
+                      <div class="commercial-list__copy">
+                        <a class="commercial-list__title" [routerLink]="item.route">{{ item.title }}</a>
+                        <span class="commercial-list__sub">{{ item.subtitle }} · {{ item.statusLabel }}</span>
+                      </div>
+                      <span class="commercial-badge" [attr.data-tone]="item.severity.tone">
+                        <i class="pi {{ item.severity.icon }}" aria-hidden="true"></i>
+                        {{ item.severity.label }}
+                      </span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="commercial-note-box">
+                  No hay incidencias operativas abiertas en este momento.
+                </p>
+              }
+              <p class="commercial-contract-note" data-testid="scope-note-bom-documents">
+                <i class="pi pi-info-circle" aria-hidden="true"></i>
+                <span>
+                  Los documentos comerciales no están habilitados para el perfil de supervisión comercial.
+                </span>
+              </p>
+            </div>
+          } @else {
+            <div class="commercial-panel__head">
+              <div>
+                <h3 id="commercial-secondary-heading">Documentos comerciales</h3>
+                <p>Seguimiento documental según permisos vigentes.</p>
+              </div>
+            </div>
+            <div class="commercial-panel__body">
+              <p class="commercial-note-box">
+                El alcance de permisos actual no incluye lectura de documentos comerciales.
+              </p>
+            </div>
+          }
+        </section>
+
+        <section class="commercial-panel span-7" aria-labelledby="commercial-credit-heading">
+          <div class="commercial-panel__head">
+            <div>
+              <h3 id="commercial-credit-heading">Crédito comercial y solicitudes de aumento</h3>
+              <p>Cuentas habilitadas para configuración de crédito y estado del contrato de solicitudes.</p>
+            </div>
+            @if (data.creditAllowed) {
+              <a class="commercial-link-ghost" routerLink="/credit-configuration">
+                Configurar <i class="pi pi-arrow-right" aria-hidden="true"></i>
+              </a>
+            }
+          </div>
+          <div class="commercial-panel__body commercial-stack">
+            <div
+              class="commercial-contract-note"
+              data-testid="missing-contract-credit-requests"
+            >
+              <i class="pi pi-info-circle" aria-hidden="true"></i>
+              <span>
+                Las solicitudes de aumento de crédito aún no están disponibles. Administra los límites vigentes desde Configuración de crédito.
+              </span>
+            </div>
+            @if (data.creditAllowed) {
+              @if (data.creditUnavailable) {
+                <div class="commercial-error-box" role="alert">
+                  <p>No se pudieron consultar las cuentas para configuración de crédito.</p>
+                  <nexa-button variant="secondary" size="compact" (click)="refresh()">
+                    Reintentar
+                  </nexa-button>
+                </div>
+              } @else if (data.creditAccounts.length) {
+                <ul class="commercial-list">
+                  @for (account of data.creditAccounts; track account.id) {
+                    <li class="commercial-list__item">
+                      <span
+                        class="commercial-status-dot"
+                        [attr.data-tone]="account.status.tone"
+                        aria-hidden="true"
+                      ></span>
+                      <div class="commercial-list__copy">
+                        <a class="commercial-list__title" [routerLink]="account.route">{{ account.commercialName }}</a>
+                        <span class="commercial-list__sub">Límites y estado de crédito configurables</span>
+                      </div>
+                      <span class="commercial-badge" [attr.data-tone]="account.status.tone">
+                        <i class="pi {{ account.status.icon }}" aria-hidden="true"></i>
+                        {{ account.status.label }}
+                      </span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="commercial-note-box">
+                  No hay cuentas de clientes registradas para configuración de crédito en este espacio.
+                </p>
+              }
+            }
+          </div>
+        </section>
+
+        <section class="commercial-panel span-5" aria-labelledby="commercial-quick-actions-heading">
+          <div class="commercial-panel__head">
+            <div>
+              <h3 id="commercial-quick-actions-heading">Acciones rápidas</h3>
+              <p>Accesos directos a rutas y módulos autorizados.</p>
+            </div>
+          </div>
+          <div class="commercial-panel__body">
+            @if (data.quickActions.length) {
+              <div class="commercial-quick-grid" data-testid="commercial-quick-actions">
+                @for (action of data.quickActions; track action.id) {
+                  <a
+                    class="commercial-quick-tile"
+                    [class.commercial-quick-tile--primary]="action.primary"
+                    [attr.data-action]="action.id"
+                    [routerLink]="action.route"
+                  >
+                    <div class="commercial-quick-tile__top">
+                      <span class="commercial-quick-tile__badge" aria-hidden="true">
+                        <i class="pi {{ action.icon }}"></i>
+                      </span>
+                      <i class="pi pi-arrow-right commercial-quick-tile__arrow" aria-hidden="true"></i>
+                    </div>
+                    <div class="commercial-quick-tile__copy">
+                      <strong class="commercial-quick-tile__label">{{ action.label }}</strong>
+                      <span class="commercial-quick-tile__desc">
+                        @switch (action.id) {
+                          @case ('qa-requests') {
+                            Revisa solicitudes enviadas y conviértelas en pedidos.
+                          }
+                          @case ('qa-orders') {
+                            Consulta pedidos confirmados y su avance comercial.
+                          }
+                          @case ('qa-clients') {
+                            Administra cuentas, compradores y direcciones activas.
+                          }
+                          @case ('qa-documents') {
+                            Consulta resúmenes y comprobantes emitidos.
+                          }
+                          @case ('qa-credit') {
+                            Configura límites y condiciones de crédito.
+                          }
+                          @case ('qa-exceptions') {
+                            Coordina incidencias abiertas en entregas.
+                          }
+                          @case ('qa-sales-team') {
+                            Organiza vendedores y supervisión comercial.
+                          }
+                          @case ('qa-catalog') {
+                            Explora catálogo, variantes y precios vigentes.
+                          }
+                          @default {
+                            Abre el módulo comercial autorizado.
+                          }
+                        }
+                      </span>
+                    </div>
+                  </a>
+                }
+              </div>
+            } @else {
+              <p class="commercial-note-box">No hay acciones comerciales habilitadas.</p>
+            }
+          </div>
+        </section>
+
+        @if (data.auditAllowed) {
+          <section
+            class="commercial-panel span-6"
+            aria-labelledby="commercial-audit-heading"
+            data-testid="commercial-audit-panel"
+          >
+            <div class="commercial-panel__head">
+              <div>
+                <h3 id="commercial-audit-heading">Auditoría de la empresa</h3>
+                <p>Eventos trazables recientes del espacio de trabajo.</p>
+              </div>
+              <span class="commercial-pill-muted">Trazabilidad</span>
+            </div>
+            <div class="commercial-panel__body">
+              @if (data.auditUnavailable) {
+                <div class="commercial-error-box" role="alert" data-testid="commercial-audit-error">
+                  <p>No se pudo cargar la bitácora de auditoría de la empresa.</p>
+                  <nexa-button
+                    variant="secondary"
+                    size="compact"
+                    data-testid="commercial-audit-retry"
+                    (click)="refresh()"
+                  >
+                    Reintentar
+                  </nexa-button>
+                </div>
+              } @else if (data.auditEvents.length) {
+                <ul class="commercial-activity-list" data-testid="commercial-audit-list">
+                  @for (item of data.auditEvents; track item.id) {
+                    <li class="commercial-activity-item">
+                      <span class="commercial-activity-icon" [attr.data-tone]="item.tone" aria-hidden="true">
+                        <i class="pi {{ item.icon }}"></i>
+                      </span>
+                      <div class="commercial-activity-copy">
+                        <div class="commercial-activity-title-row">
+                          <span
+                            class="commercial-status-dot"
+                            [attr.data-tone]="item.tone"
+                            aria-hidden="true"
+                          ></span>
+                          <strong>{{ item.label }}</strong>
+                        </div>
+                        <span>{{ item.areaLabel }} · {{ item.subjectLabel }}</span>
+                      </div>
+                      <time class="commercial-activity-time">{{ item.timeLabel }}</time>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="commercial-note-box" data-testid="commercial-audit-empty">
+                  No hay eventos de auditoría registrados en este espacio.
+                </p>
+              }
+            </div>
+          </section>
+        }
+
+        <section
+          class="commercial-panel"
+          [class.span-6]="data.auditAllowed"
+          [class.span-12]="!data.auditAllowed"
+          aria-labelledby="commercial-activity-heading"
+          data-testid="commercial-notifications-panel"
+        >
+          <div class="commercial-panel__head">
+            <div>
+              <h3 id="commercial-activity-heading">Notificaciones recientes</h3>
+              <p>Avisos del servidor vigentes para tu membresía.</p>
+            </div>
+            <span class="commercial-pill-muted">Notificaciones</span>
+          </div>
+          <div class="commercial-panel__body">
+            @if (!data.notificationsAllowed) {
+              <p class="commercial-note-box">
+                El alcance de permisos actual no incluye lectura de notificaciones.
+              </p>
+            } @else if (data.notificationsUnavailable) {
+              <div class="commercial-error-box" role="alert" data-testid="commercial-notifications-error">
+                <p>No se pudieron cargar las notificaciones recientes.</p>
+                <nexa-button
+                  variant="secondary"
+                  size="compact"
+                  data-testid="commercial-notifications-retry"
+                  (click)="refresh()"
+                >
+                  Reintentar
+                </nexa-button>
+              </div>
+            } @else if (data.notifications.length) {
+              <ul class="commercial-activity-list">
+                @for (item of data.notifications; track item.id) {
+                  <li class="commercial-activity-item" [class.commercial-activity-item--unread]="item.unread">
+                    <span class="commercial-activity-icon" [attr.data-tone]="item.tone" aria-hidden="true">
+                      <i class="pi {{ item.icon }}"></i>
+                    </span>
+                    <div class="commercial-activity-copy">
+                      <div class="commercial-activity-title-row">
+                        <span
+                          class="commercial-status-dot"
+                          [attr.data-tone]="item.tone"
+                          aria-hidden="true"
+                        ></span>
+                        <strong>{{ item.title }}</strong>
+                      </div>
+                      <span>{{ item.message }}</span>
+                    </div>
+                    <time class="commercial-activity-time">{{ item.timeLabel }}</time>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="commercial-note-box">
+                No hay notificaciones recientes en este espacio.
+              </p>
+            }
+          </div>
+        </section>
+      </div>
+    }
+  </section>
+}

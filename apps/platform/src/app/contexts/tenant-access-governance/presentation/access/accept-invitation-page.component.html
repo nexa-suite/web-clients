@@ -1,0 +1,49 @@
+<main id="main-content" class="recovery-page">
+  <section class="recovery-layout" aria-labelledby="invitation-title">
+    <div class="recovery-intro">
+      <nexa-logo class="recovery-logo" variant="primary" alt="Nexa" />
+      <h1 id="invitation-title">Join your workspace</h1>
+      <p>Accept the invitation to access your team’s workspace.</p>
+    </div>
+
+    <nexa-surface class="recovery-card">
+      <div class="recovery-card__content">
+        @switch (status()) {
+          @case ("ready") {
+            <form (submit)="accept($event)">
+              <h2>Accept invitation</h2>
+              <p class="form-copy">Use your Nexa password if you already have an account. For a new account, use at least 12 characters and up to 72 bytes. Your workspace may require a higher minimum.</p>
+              <nexa-text-field
+                id="invitation-password"
+                label="Password"
+                type="password"
+                [value]="password()"
+                [error]="error()"
+                [required]="true"
+                [disabled]="busy()"
+                (valueChange)="password.set($event)"
+              />
+              <nexa-button type="submit" [fullWidth]="true" [loading]="busy()" [disabled]="busy()">
+                Accept invitation
+              </nexa-button>
+            </form>
+          }
+          @case ("complete") {
+            <div class="message-panel">
+              <h2>Invitation accepted</h2>
+              <p role="status">Sign in to open your workspace.</p>
+              <nexa-button [fullWidth]="true" routerLink="/sign-in">Sign in</nexa-button>
+            </div>
+          }
+          @case ("unavailable") {
+            <div class="message-panel">
+              <h2>Invitation link unavailable</h2>
+              <p role="alert">Open the link in your invitation email or ask your administrator for a new invitation.</p>
+              <nexa-button variant="secondary" [fullWidth]="true" routerLink="/sign-in">Back to sign in</nexa-button>
+            </div>
+          }
+        }
+      </div>
+    </nexa-surface>
+  </section>
+</main>

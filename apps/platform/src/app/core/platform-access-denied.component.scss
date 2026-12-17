@@ -1,0 +1,74 @@
+.access-denied-page {
+  display: grid;
+  justify-items: center;
+  padding-block: var(--nexa-space-6);
+}
+
+.access-denied-card {
+  width: min(100%, 640px);
+  --nexa-surface-padding: clamp(var(--nexa-space-5), 3vw, var(--nexa-space-8));
+}
+
+.access-denied-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nexa-space-3);
+  margin-bottom: var(--nexa-space-4);
+}
+
+.access-denied-card__icon {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--nexa-color-warning-border);
+  border-radius: var(--nexa-radius-card);
+  background: var(--nexa-surface-warning);
+  color: var(--nexa-color-warning-text);
+  font-size: 18px;
+}
+
+.access-denied-card__copy {
+  display: grid;
+  gap: var(--nexa-space-3);
+}
+
+.access-denied-card__copy h1 {
+  margin: 0;
+  color: var(--nexa-color-text-primary);
+  font: 700 clamp(1.375rem, 2.5vw, 1.75rem) / 1.2 var(--nexa-font-family-display);
+}
+
+.access-denied-card__copy p {
+  margin: 0;
+  color: var(--nexa-color-text-secondary);
+  font-size: var(--nexa-font-size-sm);
+  line-height: 1.55;
+}
+
+.access-denied-card__context {
+  padding: var(--nexa-space-3);
+  border: 1px solid var(--nexa-color-border-default);
+  border-radius: var(--nexa-radius-control);
+  background: var(--nexa-surface-inset);
+  color: var(--nexa-color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.access-denied-card__error {
+  margin: var(--nexa-space-4) 0 0;
+  padding: var(--nexa-space-3);
+  border: 1px solid var(--nexa-color-danger-standard-border);
+  border-radius: var(--nexa-radius-control);
+  background: var(--nexa-surface-danger);
+  color: var(--nexa-color-danger-text);
+  font-size: var(--nexa-font-size-sm);
+}
+
+.access-denied-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nexa-space-3);
+  margin-top: var(--nexa-space-5);
+}

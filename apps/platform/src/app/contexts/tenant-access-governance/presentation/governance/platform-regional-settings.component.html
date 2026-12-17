@@ -1,0 +1,81 @@
+<section class="platform-governance-page regional-page" aria-labelledby="regional-title">
+  <header class="platform-governance-page__heading">
+    <div>
+      <h1 id="regional-title">Configuración regional</h1>
+      <p>Define las preferencias de idioma, zona horaria y fechas de tu empresa.</p>
+    </div>
+    <nexa-button variant="secondary" [routerLink]="canOpenSetup() ? '/organization/setup' : '/organization/profile'">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i> {{ canOpenSetup() ? 'Preparar espacio' : 'Perfil de la empresa' }}
+    </nexa-button>
+  </header>
+
+  @if (error()) { <p class="platform-governance-page__error" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="platform-governance-page__notice" role="status">{{ notice() }}</p> }
+
+  @if (draft(); as edit) {
+    <form class="regional-grid" (submit)="save($event)" [attr.aria-busy]="busy()">
+      <nexa-surface class="regional-panel">
+        <fieldset [disabled]="busy() || needsReload()">
+          <legend><i class="pi pi-globe" aria-hidden="true"></i> Región e idioma</legend>
+          <div class="regional-fields">
+            <label>País o región
+              <input name="countryRegion" [ngModel]="edit.countryRegion" (ngModelChange)="update('countryRegion', $event)" maxlength="8" placeholder="PE" required>
+            </label>
+            <label>Idioma
+              <select name="language" [ngModel]="edit.language" (ngModelChange)="update('language', $event)">
+                <option value="es">Español</option>
+                <option value="en">Inglés</option>
+              </select>
+            </label>
+            <label>Variante regional
+              <input name="locale" [ngModel]="edit.locale" (ngModelChange)="update('locale', $event)" maxlength="16" placeholder="es-PE" spellcheck="false" required>
+            </label>
+            <div class="regional-currency">
+              <span>Moneda operativa</span>
+              <strong>{{ currency() }}</strong>
+            </div>
+          </div>
+        </fieldset>
+      </nexa-surface>
+      <nexa-surface class="regional-panel">
+        <fieldset [disabled]="busy() || needsReload()">
+          <legend><i class="pi pi-calendar" aria-hidden="true"></i> Fecha y hora</legend>
+          <div class="regional-fields">
+            <label>Zona horaria
+              <input name="timezone" [ngModel]="edit.timezone" (ngModelChange)="update('timezone', $event)" maxlength="64" placeholder="America/Lima" list="regional-zones" spellcheck="false" required>
+              <datalist id="regional-zones">
+                <option value="America/Lima"></option>
+                <option value="America/Bogota"></option>
+                <option value="America/Santiago"></option>
+                <option value="America/Mexico_City"></option>
+                <option value="America/New_York"></option>
+                <option value="UTC"></option>
+              </datalist>
+            </label>
+            <label>Formato
+              <select name="dateTimePolicy" [ngModel]="edit.dateTimePolicy" (ngModelChange)="update('dateTimePolicy', $event)">
+                <option value="LOCALE">Según la variante regional</option>
+                <option value="ISO_8601">ISO 8601</option>
+                <option value="US">Estados Unidos</option>
+              </select>
+            </label>
+          </div>
+          <div class="regional-example">
+            <span>Ejemplo de fecha y hora</span>
+            <output>{{ sample() ?? 'Revisa la zona horaria y la variante regional.' }}</output>
+          </div>
+        </fieldset>
+      </nexa-surface>
+      <div class="platform-governance-page__actions regional-actions">
+        <nexa-button type="submit" [disabled]="!canSave()">Guardar cambios</nexa-button>
+        @if (needsReload()) {
+          <nexa-button variant="secondary" [disabled]="busy()" (click)="reload()">Cargar valores actuales</nexa-button>
+        }
+      </div>
+    </form>
+  } @else if (busy()) {
+    <p role="status">Cargando configuración regional…</p>
+  } @else if (error()) {
+    <nexa-button variant="secondary" (click)="reload()">Volver a intentar</nexa-button>
+  }
+</section>

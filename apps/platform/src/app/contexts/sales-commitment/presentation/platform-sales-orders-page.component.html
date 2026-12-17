@@ -1,0 +1,306 @@
+<section
+  class="platform-sales-page"
+  aria-labelledby="sales-orders-title"
+  [attr.aria-busy]="state().busy"
+>
+  <header class="platform-sales-page__heading">
+    <div>
+      <h1 id="sales-orders-title">Sales orders</h1>
+      @if (isSupervisedPortfolio() && !isOrderDetail()) {
+        <p>Orders for clients assigned to your Sales team.</p>
+      }
+    </div>
+    <nexa-button variant="secondary" [disabled]="state().busy || cancelling()" (click)="load()"
+      >Refresh</nexa-button
+    >
+  </header>
+  @if (isOrderDetail()) {
+    <a
+      class="platform-sales-page__back"
+      routerLink="/sales/orders"
+      [queryParams]="
+        clientAccountId ? { clientAccountId: clientAccountId } : {}
+      "
+      ><i class="pi pi-arrow-left" aria-hidden="true"></i> Back to orders</a
+    >
+  }
+  @if (state().error) {
+    <p
+      class="platform-sales-page__notice platform-sales-page__notice--error"
+      role="alert"
+    >
+      {{ state().error }}
+    </p>
+  }
+  @if (state().busy) {
+    <nexa-surface>
+      <div class="platform-sales-page__loading">
+        <p role="status">Loading sales orders…</p>
+        <nexa-loading-skeleton
+          height="40px"
+          ariaLabel="Loading order summary"
+        />
+        <nexa-loading-skeleton
+          height="52px"
+          ariaLabel="Loading order information"
+        />
+      </div>
+    </nexa-surface>
+  }
+  @if (state().page; as results) {
+    <nexa-surface
+      ><form class="platform-sales-page__actions" (ngSubmit)="load()">
+        <label
+          >Search orders
+          <input
+            name="search"
+            [(ngModel)]="search"
+            placeholder="Order number or customer" /></label
+        ><label
+          >Status
+          <select name="status" [(ngModel)]="status">
+            <option value="">All statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="CONFIRMED">Confirmed</option>
+            <option value="IN_FULFILLMENT">In fulfillment</option>
+            <option value="PARTIALLY_FULFILLED">Partially fulfilled</option>
+            <option value="FULFILLED">Fulfilled</option>
+            <option value="PARTIALLY_DELIVERED">Partially delivered</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="REJECTED">Rejected</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select></label
+        ><nexa-button type="submit">Search</nexa-button>
+      </form>
+      @if (clientAccountId) {
+        <p>
+          Showing orders for the selected client.
+          <a routerLink="/sales/orders">Show all clients</a>
+        </p>
+      }
+      <p>{{ results.total }} orders</p>
+      @if (results.items.length) {
+        <div class="platform-sales-page__table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Client</th>
+                <th>Status</th>
+                <th>Delivery date</th>
+                <th>Total</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (order of results.items; track order.id) {
+                <tr>
+                  <td>{{ order.number || "Sales order" }}</td>
+                  <td>
+                    @if (canViewClient()) {
+                      <a
+                        routerLink="/clients"
+                        [queryParams]="{ clientId: order.clientAccountId }"
+                        >View client</a
+                      >
+                    } @else {
+                      Account details unavailable
+                    }
+                  </td>
+                  <td>
+                    <nexa-status-chip [tone]="orderStatus(order.status).tone">
+                      {{ orderStatus(order.status).label }}
+                    </nexa-status-chip>
+                  </td>
+                  <td>
+                    {{
+                      (order.requestedDeliveryDate | date: "mediumDate") || "—"
+                    }}
+                  </td>
+                  <td>{{ order.currency }} {{ order.total }}</td>
+                  <td>
+                    <a
+                      [routerLink]="['/sales/orders', order.id]"
+                      [queryParams]="
+                        clientAccountId
+                          ? { clientAccountId: clientAccountId }
+                          : {}
+                      "
+                      >Details</a
+                    >
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="platform-sales-page__empty">
+          <span class="platform-sales-page__empty-icon" aria-hidden="true"
+            ><i class="pi pi-inbox"></i
+          ></span>
+          <h2>No orders match these filters.</h2>
+        </div>
+      }
+      <nav class="platform-sales-page__actions" aria-label="Sales order pages">
+        <nexa-button
+          variant="secondary"
+          [disabled]="results.page === 0"
+          (click)="load(results.page - 1)"
+          >Previous</nexa-button
+        ><span>Page {{ results.page + 1 }}</span
+        ><nexa-button
+          variant="secondary"
+          [disabled]="(results.page + 1) * results.size >= results.total"
+          (click)="load(results.page + 1)"
+          >Next</nexa-button
+        >
+      </nav>
+    </nexa-surface>
+  }
+  @if (state().order; as order) {
+    <nexa-surface
+      ><h2>{{ order.number || "Sales order" }}</h2>
+      <dl class="platform-sales-page__facts">
+        <div>
+          <dt>Status</dt>
+          <dd>
+            <nexa-status-chip [tone]="orderStatus(order.status).tone">
+              {{ orderStatus(order.status).label }}
+            </nexa-status-chip>
+          </dd>
+        </div>
+        <div>
+          <dt>Requested delivery</dt>
+          <dd>
+            {{ (order.requestedDeliveryDate | date: "mediumDate") || "—" }}
+          </dd>
+        </div>
+        <div>
+          <dt>Total</dt>
+          <dd>{{ order.currency }} {{ order.total }}</dd>
+        </div>
+        <div>
+          <dt>Payment option</dt>
+          <dd>{{ paymentLabel(order.paymentOption) }}</dd>
+        </div>
+      </dl>
+      @if (canExport()) {
+        <div class="platform-sales-page__actions" role="group" aria-label="Order summary">
+          @for (format of formats; track format) {
+            <nexa-button variant="secondary" [disabled]="!!downloading()" [loading]="downloading() === format"
+              (click)="downloadSummary(format)">
+              <i class="pi pi-download" aria-hidden="true"></i> Download {{ format.toUpperCase() }}
+            </nexa-button>
+          }
+        </div>
+        @if (exportError(); as message) {
+          <p class="platform-sales-page__notice platform-sales-page__notice--error" role="alert">{{ message }}</p>
+        }
+      }
+      <nav class="platform-sales-page__actions" aria-label="Order context">
+        @if (canViewClient()) {
+          <a
+            routerLink="/clients"
+            [queryParams]="{ clientId: order.clientAccountId }"
+            >View client</a
+          >
+        }
+        @if (canViewRequests() && order.sourcePurchaseRequestId) {
+          <a
+            [routerLink]="[
+              '/sales/purchase-requests',
+              order.sourcePurchaseRequestId,
+            ]"
+            >Source purchase request</a
+          >
+        }
+        @if (canViewFulfillment() && order.status === "CONFIRMED") {
+          <a routerLink="/fulfillment-delivery">Open fulfillment board</a>
+        }
+      </nav>
+      @if (cancellationNotice(); as notice) {
+        <p class="platform-sales-page__notice" role="status">{{ notice }}</p>
+      }
+      @if (canCancel()) {
+        @if (confirming()) {
+          <p role="alert">Cancel {{ order.number || "this order" }}? Check any payments and refunds separately.</p>
+          <div class="platform-sales-page__actions" role="group" aria-label="Cancel this order">
+            <nexa-button variant="secondary" [disabled]="cancelling()" (click)="confirming.set(null)">Keep order</nexa-button>
+            <nexa-button variant="danger" [disabled]="cancelling()" [loading]="cancelling()"
+              (click)="cancelOrder()">Confirm cancellation</nexa-button>
+          </div>
+        } @else {
+          <nexa-button variant="secondary" [disabled]="cancelling()" (click)="confirming.set(order)">Cancel order</nexa-button>
+        }
+      }
+    </nexa-surface
+    >
+    <nexa-surface
+      ><h2>Order lines</h2>
+      @if (!order.lines.length) {
+        <p>No lines returned.</p>
+      }
+      <div class="platform-sales-page__table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>SKU</th>
+              <th>Quantity</th>
+              <th>Unit price</th>
+              <th>Subtotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of order.lines; track $index) {
+              <tr>
+                <td>
+                  {{ line.itemName || line.presentation || "Catalog item" }}
+                </td>
+                <td>{{ line.skuCode || "—" }}</td>
+                <td>{{ line.quantity }} {{ line.unit }}</td>
+                <td>
+                  {{ line.unitPriceCurrency }} {{ line.unitPriceAmount ?? "—" }}
+                </td>
+                <td>{{ line.lineSubtotal ?? "—" }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div></nexa-surface
+    >
+    <nexa-surface>
+      <h2 id="sales-order-history-title">Order history</h2>
+      @if (state().events; as events) {
+        @if (events.length) {
+          <ol
+            class="platform-sales-page__timeline"
+            aria-labelledby="sales-order-history-title"
+          >
+            @for (event of events; track event.eventId) {
+              <li>
+                <div class="platform-sales-page__timeline-heading">
+                  <strong>{{ eventLabel(event.eventType) }}</strong>
+                  <time [attr.datetime]="event.occurredAt">{{
+                    event.occurredAt | date: "medium"
+                  }}</time>
+                </div>
+                <nexa-status-chip [tone]="orderStatus(event.toStatus).tone">
+                  {{ orderStatus(event.toStatus).label }}
+                </nexa-status-chip>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p>No activity recorded yet.</p>
+        }
+      } @else {
+        <p role="status">Order history could not be loaded.</p>
+        <nexa-button variant="secondary" size="compact" (click)="load()"
+          >Try again</nexa-button
+        >
+      }
+    </nexa-surface>
+  }
+</section>

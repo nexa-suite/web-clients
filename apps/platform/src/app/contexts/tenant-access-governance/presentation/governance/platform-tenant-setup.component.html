@@ -1,0 +1,75 @@
+<section class="setup-page" aria-labelledby="setup-title">
+  <header class="setup-heading">
+    <p>{{ session()?.tenant?.tenantName || session()?.workspace?.workspaceName }}</p>
+    <h1 id="setup-title">Prepara tu espacio</h1>
+    <p>Configura los accesos y revisa qué herramientas encontrará cada rol al iniciar sesión.</p>
+  </header>
+
+  <section class="setup-steps" aria-label="Configuración del espacio">
+    @for (step of steps(); track step.route) {
+      <nexa-surface>
+        <article class="setup-step">
+          <div class="step-head">
+            <i class="pi {{ step.icon }}" aria-hidden="true"></i>
+            @if (!loading() && step.status) {
+              <nexa-status-chip [tone]="step.ready ? 'success' : 'neutral'">{{ step.status }}</nexa-status-chip>
+            }
+          </div>
+          <h2>{{ step.title }}</h2>
+          <p>{{ step.detail }}</p>
+          <nexa-button variant="secondary" [routerLink]="step.route" [ariaLabel]="'Abrir ' + step.title">
+            Abrir <i class="pi pi-arrow-right" aria-hidden="true"></i>
+          </nexa-button>
+        </article>
+      </nexa-surface>
+    }
+  </section>
+
+  @if (canReadRoles()) {
+  <nexa-surface>
+    <section aria-labelledby="role-preview-title" class="role-preview">
+      <div>
+        <h2 id="role-preview-title">Vista previa por rol</h2>
+        <p>Consulta los accesos del menú para un rol. Almacenes, clientes y pedidos se autorizan por separado.</p>
+      </div>
+      @if (loading()) {
+        <p role="status">Consultando configuración y roles…</p>
+      } @else if (roleListUnavailable()) {
+        <p role="status">No se pudo consultar la vista previa de roles.</p>
+      } @else if (roles().length) {
+        <label class="role-picker">Rol de Platform
+          <select [value]="selection()" (change)="selectRole($event)">
+            @for (role of roles(); track role.id) {
+              <option [value]="role.id">{{ role.label }}</option>
+            }
+          </select>
+        </label>
+        <ul class="preview-list" aria-live="polite">
+          @for (area of preview(); track area.id) {
+            <li><i class="pi {{ area.icon }}" aria-hidden="true"></i>{{ area.label }}</li>
+          } @empty {
+            <li>Este rol no tiene accesos en el menú de Platform.</li>
+          }
+        </ul>
+        @if (disabledTools().length) {
+          <details>
+            <summary>Herramientas desactivadas en este rol ({{ disabledTools().length }})</summary>
+            <ul>
+              @for (tool of disabledTools(); track tool.permission) {
+                <li>{{ tool.label }}</li>
+              }
+            </ul>
+          </details>
+        }
+      } @else {
+        <p>No hay roles activos para previsualizar.</p>
+      }
+      <div>
+        <nexa-button variant="secondary" routerLink="/organization/roles">
+          Ver roles y permisos <i class="pi pi-arrow-right" aria-hidden="true"></i>
+        </nexa-button>
+      </div>
+    </section>
+  </nexa-surface>
+  }
+</section>

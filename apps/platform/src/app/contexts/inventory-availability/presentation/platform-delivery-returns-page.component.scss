@@ -1,0 +1,86 @@
+:host {
+  display: block;
+}
+
+.returns-page,
+.returns-panel,
+article,
+form,
+label {
+  display: grid;
+  gap: var(--nexa-space-3, 0.75rem);
+}
+
+.returns-page {
+  gap: var(--nexa-space-6, 1.5rem);
+  max-width: 88rem;
+  margin-inline: auto;
+  padding: var(--nexa-space-6, 1.5rem);
+}
+
+.returns-header,
+.return-heading,
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--nexa-space-3, 0.75rem);
+}
+
+.returns-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  align-items: start;
+  gap: var(--nexa-space-4, 1rem);
+}
+
+.returns-panel,
+article {
+  min-width: 0;
+  padding: var(--nexa-space-4, 1rem);
+  overflow-wrap: anywhere;
+}
+
+article {
+  border: 1px solid var(--nexa-color-border-subtle);
+  border-radius: var(--nexa-radius-panel);
+  background: var(--nexa-color-surface-subtle);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+.returns-header h1 {
+  margin-block: var(--nexa-space-2, 0.5rem);
+}
+
+article p {
+  color: var(--nexa-color-text-secondary);
+}
+
+label {
+  font-weight: 600;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid var(--nexa-color-border-strong);
+  border-radius: var(--nexa-radius-control);
+  padding: var(--nexa-space-2, 0.5rem);
+  background: var(--nexa-color-surface);
+  color: var(--nexa-color-text-primary);
+  font: inherit;
+}
+
+textarea {
+  min-height: 4.5rem;
+  resize: vertical;
+}

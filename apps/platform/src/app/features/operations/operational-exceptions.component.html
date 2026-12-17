@@ -1,0 +1,148 @@
+<section class="operational-exceptions" aria-labelledby="operational-exceptions-title" data-testid="platform-operational-exceptions">
+  <header class="operational-exceptions__heading">
+    <div>
+      <p class="operational-exceptions__eyebrow">BUSINESS OPERATIONS COORDINATION</p>
+      <h1 id="operational-exceptions-title">Operational exceptions</h1>
+      <p>Cross-functional delivery exceptions returned by the API for this active workspace. Coordination actions never mutate Delivery outcomes or stock disposition directly.</p>
+    </div>
+    <nexa-button variant="secondary" size="compact" [disabled]="coordinationLocked()" (click)="refresh()">Refresh</nexa-button>
+  </header>
+
+  @let view = state();
+  @switch (view.status) {
+    @case ('loading') {
+      <p role="status" aria-live="polite">Loading operational exceptions…</p>
+      <nexa-loading-skeleton height="3.5rem" ariaLabel="Loading operational exceptions" />
+    }
+    @case ('error') {
+      <nexa-surface tone="inset">
+        <div class="operational-exceptions__error" role="alert">
+          <h2>Exceptions unavailable</h2>
+          <p>{{ view.message }}</p>
+          @if (view.retryable) {
+            <nexa-button variant="secondary" size="compact" (click)="refresh()">Try again</nexa-button>
+          }
+        </div>
+      </nexa-surface>
+    }
+    @case ('ready') {
+      @if (view.exceptions.length === 0) {
+        <nexa-surface tone="inset">
+          <div class="operational-exceptions__empty" data-testid="operational-exceptions-empty">
+            <h2>No operational exceptions recorded</h2>
+            <p>There are no open or historical delivery exceptions in this workspace as of {{ view.asOf | date: 'medium' }}.</p>
+          </div>
+        </nexa-surface>
+      } @else {
+        <div class="operational-exceptions__list">
+          @for (item of view.exceptions; track item.id) {
+            <nexa-surface tone="default">
+              <article class="operational-exceptions__card">
+                <div class="operational-exceptions__card-header">
+                  <div>
+                    <h2>{{ item.type.replaceAll('_', ' ') }}</h2>
+                    <p class="operational-exceptions__meta">
+                      Delivery {{ item.deliveryId }} · v{{ item.deliveryVersion }} · Source: {{ item.sourceKind }}
+                    </p>
+                  </div>
+                  <div class="operational-exceptions__chips">
+                    <nexa-status-chip [tone]="statusTone(item.severity)">{{ item.severity }}</nexa-status-chip>
+                    <nexa-status-chip [tone]="statusTone(item.status)">{{ item.status.replaceAll('_', ' ') }}</nexa-status-chip>
+                  </div>
+                </div>
+
+                @if (item.description || item.reason) {
+                  <p class="operational-exceptions__body">{{ item.description || item.reason }}</p>
+                }
+
+                <dl class="operational-exceptions__facts">
+                  <div><dt>Place</dt><dd>{{ item.place || 'Not reported' }}</dd></div>
+                  <div><dt>Reported</dt><dd>{{ item.reportedAt ? (item.reportedAt | date: 'medium') : 'Not reported' }}</dd></div>
+                  <div><dt>Coordination owner</dt><dd>{{ item.coordinationOwnerMembershipId || 'Unclaimed' }}</dd></div>
+                  <div><dt>Outcome / resolution</dt><dd>{{ item.resolution || item.outcome || 'Pending' }}</dd></div>
+                </dl>
+
+                <div class="operational-exceptions__actions">
+                  <nexa-button variant="quiet" size="compact" [disabled]="coordinationLocked()" (click)="selectException(item)">
+                    {{ selectedExceptionId() === item.id ? 'Close coordination' : 'Inspect coordination' }}
+                  </nexa-button>
+                </div>
+
+                @if (selectedExceptionId() === item.id) {
+                  <section class="operational-exceptions__coordination" aria-label="Exception coordination actions">
+                    @if (!canCoordinate()) {
+                      <p class="operational-exceptions__notice">
+                        Read-only access: coordinating exceptions requires the <code>delivery.exception.coordinate</code> capability.
+                      </p>
+                    } @else {
+                      @if (actionSuccess(); as success) {
+                        <p class="operational-exceptions__success" role="status">{{ success }}</p>
+                      }
+                      @if (actionError(); as error) {
+                        <p class="operational-exceptions__error-inline" role="alert">{{ error }}</p>
+                      }
+                      <div class="operational-exceptions__form">
+                        <label>
+                          Coordination action
+                          <select [value]="selectedAction()" [disabled]="coordinationLocked()" (change)="setAction($event)">
+                            <option value="CLAIM">Claim ownership</option>
+                            <option value="ASSIGN">Assign coordinator / driver</option>
+                            <option value="FOLLOW_UP">Record follow-up</option>
+                            <option value="RESOLVE">Resolve warning</option>
+                            <option value="CLOSE">Close warning</option>
+                          </select>
+                        </label>
+
+                        @if (selectedAction() === 'ASSIGN') {
+                          <label>
+                            Eligible assignee
+                            <select [value]="targetMembershipId()" [disabled]="coordinationLocked() || assigneesLoading()" (change)="setTargetMembershipId($event)">
+                              <option value="">Choose an eligible membership</option>
+                              @for (assignee of assignees(); track assignee.membershipId) {
+                                <option [value]="assignee.membershipId">
+                                  {{ assignee.displayName }} ({{ assignee.coordinator ? 'Coordinator' : 'Driver reporter' }})
+                                </option>
+                              }
+                            </select>
+                          </label>
+                        }
+
+                        <label>
+                          Coordination reason
+                          <textarea rows="2" maxlength="500" [value]="reason()" [disabled]="coordinationLocked()" placeholder="Document why this coordination action is taken" (input)="setReason($event)"></textarea>
+                        </label>
+
+                        @if (selectedAction() === 'FOLLOW_UP') {
+                          <label>
+                            Follow-up note (optional)
+                            <textarea rows="2" maxlength="2000" [value]="note()" [disabled]="coordinationLocked()" placeholder="Optional follow-up context" (input)="setNote($event)"></textarea>
+                          </label>
+                        }
+
+                        @if (pending() && !submitting()) {
+                          <nexa-button variant="primary" size="compact" (click)="retryCoordination()">
+                            Retry same update
+                          </nexa-button>
+                        } @else {
+                          <nexa-button
+                            variant="primary"
+                            size="compact"
+                            [disabled]="!canSubmitAction()"
+                            [loading]="submitting()"
+                            (click)="submitCoordination()"
+                          >
+                            Submit coordination update
+                          </nexa-button>
+                        }
+                      </div>
+                    }
+                  </section>
+                }
+              </article>
+            </nexa-surface>
+          }
+        </div>
+      }
+    }
+  }
+</section>

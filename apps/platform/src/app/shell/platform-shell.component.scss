@@ -1,0 +1,554 @@
+:host {
+  display: block;
+  min-height: 100vh;
+}
+
+.platform-shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--nexa-surface-page);
+}
+
+.platform-shell__sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex: 0 0 252px;
+  width: 252px;
+  height: 100dvh;
+  flex-direction: column;
+  gap: var(--nexa-space-4);
+  overflow: hidden;
+  padding: var(--nexa-space-5) var(--nexa-space-4) var(--nexa-space-4);
+  border-right: 1px solid var(--nexa-color-border-structural);
+  background: var(--nexa-surface-card);
+}
+
+.platform-shell__sidebar-header {
+  flex-shrink: 0;
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nexa-space-2);
+}
+
+.platform-shell__brand-link {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--nexa-space-2);
+  border-radius: var(--nexa-radius-control);
+  color: inherit;
+  text-decoration: none;
+}
+
+.platform-shell__brand-link:focus-visible {
+  outline: none;
+  box-shadow: var(--nexa-focus-ring);
+}
+
+.platform-shell__logo {
+  flex: 0 0 auto;
+  width: 78px;
+}
+
+.platform-shell__brand-divider {
+  width: 1px;
+  height: var(--nexa-space-6);
+  flex: 0 0 auto;
+  background: var(--nexa-color-border-structural);
+}
+
+.platform-shell__product-name {
+  overflow: hidden;
+  color: var(--nexa-color-text-secondary);
+  font-size: var(--nexa-font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.platform-shell__collapse-toggle {
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--nexa-color-border-default);
+  border-radius: var(--nexa-radius-md);
+  background: var(--nexa-surface-card);
+  color: var(--nexa-color-text-secondary);
+  cursor: pointer;
+}
+
+.platform-shell__collapse-toggle:hover {
+  border-color: var(--nexa-color-primary-300);
+  background: var(--nexa-color-primary-50);
+  color: var(--nexa-color-primary-700);
+}
+
+.platform-shell__collapse-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--nexa-focus-ring);
+}
+
+.platform-shell__workspace-card {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--nexa-space-3);
+  padding: var(--nexa-space-3);
+  border: 1px solid transparent;
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--nexa-radius-control);
+  background: var(--nexa-surface-card);
+  color: inherit;
+  text-decoration: none;
+}
+
+.platform-shell__workspace-card:hover {
+  border-color: var(--nexa-color-primary-300);
+}
+
+.platform-shell__workspace-card--active,
+.platform-shell__workspace-card--active:hover {
+  border-color: var(--nexa-color-primary-200);
+  border-inline-start-color: var(--nexa-color-primary-600);
+  background: var(--nexa-surface-nav-active);
+}
+
+.platform-shell__workspace-card:focus-visible {
+  outline: none;
+  box-shadow: var(--nexa-focus-ring);
+}
+
+.platform-shell__workspace-mark {
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: var(--nexa-radius-md);
+  background: var(--nexa-color-primary-50);
+  color: var(--nexa-color-primary-700);
+  font-family: var(--nexa-font-family-display);
+  font-size: var(--nexa-font-size-xs);
+  font-weight: 800;
+}
+
+.platform-shell__workspace-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.platform-shell__workspace-copy strong {
+  overflow: hidden;
+  color: var(--nexa-color-text-primary);
+  font-size: var(--nexa-font-size-sm);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platform-shell__workspace-copy span {
+  overflow: hidden;
+  color: var(--nexa-color-text-secondary);
+  font-size: var(--nexa-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platform-shell__navigation {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--nexa-space-4);
+}
+
+.platform-shell__nav-group {
+  display: grid;
+  gap: var(--nexa-space-1);
+}
+
+.platform-shell__nav-group-label {
+  margin: 0;
+  padding: 0 var(--nexa-space-3) var(--nexa-space-1);
+  color: var(--nexa-color-neutral-500);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.platform-shell__navigation-link {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--nexa-space-3);
+  min-height: 44px;
+  padding: 0 var(--nexa-space-3);
+  border: 1px solid transparent;
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--nexa-radius-nav-active);
+  color: var(--nexa-color-neutral-600);
+  font-size: var(--nexa-font-size-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.platform-shell__navigation-link i {
+  font-size: 15px;
+  text-align: center;
+}
+
+.platform-shell__navigation-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platform-shell__navigation-link:hover {
+  background: var(--nexa-color-neutral-50);
+  color: var(--nexa-color-primary-700);
+}
+
+.platform-shell__navigation-link--active,
+.platform-shell__navigation-link--active:hover {
+  border-color: var(--nexa-color-primary-200);
+  border-inline-start-color: var(--nexa-color-primary-600);
+  background: var(--nexa-surface-nav-active);
+  color: var(--nexa-color-primary-700);
+  font-weight: 700;
+}
+
+.platform-shell__navigation-link--active i {
+  color: var(--nexa-color-primary-600);
+}
+
+.platform-shell__navigation-link:focus-visible {
+  outline: none;
+  box-shadow: var(--nexa-focus-ring);
+}
+
+.platform-shell--compact .platform-shell__sidebar {
+  flex-basis: 82px;
+  width: 82px;
+  align-items: center;
+  padding-inline: var(--nexa-space-2);
+}
+
+.platform-shell--compact .platform-shell__sidebar-header {
+  flex-direction: column;
+  gap: var(--nexa-space-2);
+}
+
+.platform-shell--compact .platform-shell__brand-link .platform-shell__product-name,
+.platform-shell--compact .platform-shell__workspace-copy,
+.platform-shell--compact .platform-shell__nav-group-label,
+.platform-shell--compact .platform-shell__navigation-link span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.platform-shell__monogram,
+.platform-shell--compact .platform-shell__sidebar .platform-shell__logo { display: none; }
+.platform-shell--compact .platform-shell__monogram { display: block; }
+
+.platform-shell--compact .platform-shell__workspace-card {
+  grid-template-columns: 36px;
+  justify-content: center;
+  padding: var(--nexa-space-2);
+}
+
+.platform-shell--compact .platform-shell__navigation-link {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  width: 44px;
+  box-sizing: border-box;
+  padding: 0;
+}
+
+.platform-shell__workspace {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.platform-shell__header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  min-height: 56px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nexa-space-3) var(--nexa-space-4);
+  padding: var(--nexa-space-2) clamp(var(--nexa-space-4), 3vw, var(--nexa-space-6));
+  border-bottom: 1px solid var(--nexa-color-border-structural);
+  background: var(--nexa-surface-card);
+}
+
+.platform-shell__brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--nexa-space-3);
+}
+
+.platform-shell__mobile-menu-trigger,
+.platform-shell__mobile-brand {
+  display: none;
+}
+
+.platform-shell__mobile-menu-trigger {
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--nexa-color-border-default);
+  border-radius: var(--nexa-radius-control);
+  background: var(--nexa-surface-card);
+  color: var(--nexa-color-text-primary);
+  cursor: pointer;
+}
+
+.platform-shell__mobile-menu-trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--nexa-focus-ring);
+}
+
+.platform-shell__mobile-brand {
+  min-width: 0;
+  align-items: center;
+  gap: var(--nexa-space-2);
+  border-radius: var(--nexa-radius-control);
+  color: inherit;
+  text-decoration: none;
+}
+
+.platform-shell__mobile-brand:focus-visible {
+  outline: none;
+  box-shadow: var(--nexa-focus-ring);
+}
+
+.platform-shell__context {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  flex: 0 1 auto;
+  gap: var(--nexa-space-2);
+  margin-inline-end: auto;
+  padding: var(--nexa-space-1) var(--nexa-space-2);
+  border-radius: var(--nexa-radius-control);
+  color: inherit;
+  text-decoration: none;
+}
+
+.platform-shell__context:hover {
+  background: var(--nexa-color-neutral-50);
+}
+
+.platform-shell__context:focus-visible {
+  outline: none;
+  box-shadow: var(--nexa-focus-ring);
+}
+
+.platform-shell__context i { color: var(--nexa-color-text-muted); font-size: var(--nexa-font-size-xs); }
+
+.platform-shell__context-label {
+  color: var(--nexa-color-text-muted);
+  font-size: var(--nexa-font-size-xs);
+}
+
+.platform-shell__context-value {
+  overflow-wrap: anywhere;
+  color: var(--nexa-color-text-primary);
+  font-size: var(--nexa-font-size-sm);
+  font-weight: 600;
+}
+
+.platform-shell__account {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--nexa-space-3);
+  margin-inline-start: auto;
+}
+
+.platform-shell__identity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nexa-space-2);
+  min-height: 2.75rem;
+  max-width: min(30vw, 15rem);
+  padding-inline: var(--nexa-space-2);
+  border-radius: var(--nexa-radius-control);
+  color: var(--nexa-color-text-secondary);
+  font-size: var(--nexa-font-size-sm);
+  text-decoration: none;
+}
+
+.platform-shell__identity span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platform-shell__identity:hover,
+.platform-shell__identity--active { color: var(--nexa-color-primary-600); }
+
+.platform-shell__identity:focus-visible {
+  outline: none;
+  box-shadow: var(--nexa-focus-ring);
+}
+
+.platform-shell__content {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: var(--nexa-space-6) clamp(var(--nexa-space-4), 3vw, var(--nexa-space-6));
+}
+
+.platform-shell__content:focus {
+  outline: none;
+}
+
+.platform-shell__mobile-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  color: inherit;
+}
+
+.platform-shell__mobile-dialog::backdrop {
+  background: var(--nexa-surface-overlay);
+}
+
+.platform-shell__drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.platform-shell__mobile-drawer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: min(340px, 90vw);
+  height: 100%;
+  flex-direction: column;
+  gap: var(--nexa-space-4);
+  overflow-y: auto;
+  padding: var(--nexa-space-5) var(--nexa-space-4);
+  background: var(--nexa-surface-card);
+  box-shadow: var(--nexa-shadow-overlay);
+}
+
+.platform-shell__mobile-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nexa-space-2);
+}
+
+.platform-shell__drawer-close {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--nexa-color-border-default);
+  border-radius: var(--nexa-radius-pill);
+  background: var(--nexa-surface-card);
+  color: var(--nexa-color-text-primary);
+  cursor: pointer;
+}
+
+.platform-shell__drawer-close:focus-visible {
+  outline: none;
+  box-shadow: var(--nexa-focus-ring);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 900px) {
+  .platform-shell__sidebar {
+    display: none;
+  }
+
+  .platform-shell__mobile-menu-trigger {
+    display: inline-grid;
+  }
+
+  .platform-shell__mobile-brand {
+    display: inline-flex;
+  }
+
+  .platform-shell__context { display: none; }
+
+  .platform-shell__content {
+    padding-block: var(--nexa-space-4);
+  }
+}
+
+@media (max-width: 480px) {
+  .platform-shell__mobile-brand .platform-shell__product-name {
+    display: none;
+  }
+
+  .platform-shell__account { gap: var(--nexa-space-1); }
+
+  .platform-shell__identity span { display: none; }
+
+  .platform-shell__identity {
+    width: 44px; max-width: 44px; justify-content: center; padding-inline: 0;
+  }
+}
+.platform-shell__workspace-mark img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}

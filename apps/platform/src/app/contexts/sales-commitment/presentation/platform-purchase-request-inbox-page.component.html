@@ -1,0 +1,54 @@
+<section class="platform-sales-page" aria-labelledby="sales-inbox-title" data-testid="platform-purchase-request-inbox">
+  @let inbox = state();
+  <header class="platform-sales-page__heading">
+    <div>
+      <h1 id="sales-inbox-title">Purchase request inbox</h1>
+      @if (supervisedInbox()) {
+        <p>Requests from clients assigned to your Sales team.</p>
+      }
+    </div>
+    <nexa-button variant="secondary" size="compact" [disabled]="inbox.status === 'loading'" (click)="refresh()">Refresh</nexa-button>
+  </header>
+  @switch (inbox.status) {
+    @case ('loading') {
+      <nexa-surface tone="default">
+        <div class="platform-sales-page__loading">
+          <p role="status" aria-live="polite">Loading purchase requests…</p>
+          <nexa-loading-skeleton height="40px" ariaLabel="Loading request table header" />
+          <nexa-loading-skeleton height="52px" ariaLabel="Loading request row" />
+          <nexa-loading-skeleton height="52px" ariaLabel="Loading request row" />
+        </div>
+      </nexa-surface>
+    }
+    @case ('error') { <nexa-surface tone="inset"><div role="alert"><p>{{ inbox.message }}</p><nexa-button variant="secondary" (click)="retry()">Try again</nexa-button></div></nexa-surface> }
+    @case ('ready') {
+      @let requests = inbox.requests;
+      @if (requests) {
+        <nexa-surface tone="default">
+          @if (requests.length) {
+            <div class="platform-sales-page__table-wrap"><table><thead><tr><th>Request</th><th>Status</th><th>Lines</th><th>Requested delivery</th><th></th></tr></thead><tbody>
+              @for (request of requests; track request.id) { <tr><td class="platform-sales-page__code">{{ request.code || "Purchase request" }}</td><td><nexa-status-chip [tone]="statusTone(request.status)" emphasis="standard">{{ request.status.replaceAll('_', ' ') }}</nexa-status-chip></td><td>{{ request.lineCount }}</td><td>{{ request.requestedDeliveryDate }}</td><td><a [routerLink]="['/sales/purchase-requests', request.id]">{{ supervisedInbox() ? 'View request' : 'Review request' }}</a></td></tr> }
+            </tbody></table></div>
+          } @else {
+            <div class="platform-sales-page__empty" data-testid="platform-purchase-request-inbox-empty">
+              <span class="platform-sales-page__empty-icon" aria-hidden="true"><i class="pi pi-inbox"></i></span>
+              @if (supervisedInbox()) {
+                <h2>No purchase requests yet</h2>
+                <p>Requests will appear when a client assigned to your Sales team submits one.</p>
+              } @else {
+                <h2>No requests awaiting review</h2>
+              }
+            </div>
+          }
+          @if (inbox.totalPages > 1) {
+            <nav class="platform-sales-page__actions" aria-label="Purchase request pages">
+              <nexa-button variant="secondary" size="compact" [disabled]="inbox.page === 0" (click)="changePage(-1)">Previous requests</nexa-button>
+              <span>Page {{ inbox.page + 1 }} of {{ inbox.totalPages }}</span>
+              <nexa-button variant="secondary" size="compact" [disabled]="inbox.page + 1 >= inbox.totalPages" (click)="changePage(1)">Next requests</nexa-button>
+            </nav>
+          }
+        </nexa-surface>
+      }
+    }
+  }
+</section>

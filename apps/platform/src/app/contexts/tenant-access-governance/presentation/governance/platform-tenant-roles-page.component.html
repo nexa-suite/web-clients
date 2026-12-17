@@ -1,0 +1,130 @@
+<section class="platform-governance-page" aria-labelledby="tenant-roles-title" data-testid="platform-tenant-roles">
+  <header class="platform-governance-page__heading">
+    <div>
+      <h1 id="tenant-roles-title">Roles y permisos</h1>
+      <p>Elige qué puede consultar o hacer cada rol en este espacio.</p>
+    </div>
+    <nexa-button variant="secondary" size="compact" [disabled]="store.busy()" (click)="refresh()">
+      <i class="pi pi-refresh" aria-hidden="true"></i> Actualizar
+    </nexa-button>
+  </header>
+
+  @if (!store.canReadRoles()) {
+    <p role="alert">Tu membresía no tiene acceso a los roles de este espacio.</p>
+  } @else {
+    @let view = state();
+    @if (view.message) { <p class="platform-governance-page__error" role="alert">{{ view.message }}</p> }
+    @if (view.notice) { <p class="platform-governance-page__notice" role="status">{{ view.notice }}</p> }
+    @if (view.status === 'loading') {
+      <p role="status">Consultando roles y permisos…</p>
+    } @else if (view.status === 'error') {
+      <nexa-button variant="secondary" (click)="refresh()">Volver a intentar</nexa-button>
+    } @else if (view.status === 'ready') {
+      @if (draft(); as editor) {
+        @if (store.canManageRoleDefinitions()) {
+          <nexa-surface class="platform-governance-page__panel" tone="default">
+            <section class="platform-governance-page__form" aria-labelledby="role-editor-title" [attr.aria-busy]="store.busy()">
+              <h2 id="role-editor-title">{{ editor.roleId ? 'Editar rol' : 'Crear rol' }}</h2>
+              <div class="platform-governance-page__fields">
+                <label>Nombre
+                  <input #roleName type="text" [value]="editor.name" (input)="setField('name', $event)" maxlength="120" [disabled]="store.busy()" required>
+                </label>
+                <label>Descripción (opcional)
+                  <textarea [value]="editor.description" (input)="setField('description', $event)" maxlength="500" [disabled]="store.busy()" rows="2"></textarea>
+                </label>
+              </div>
+              <details class="role-reference" [open]="!!editor.name.trim() && !roleCode()">
+                <summary>Identificador del rol</summary>
+                @if (editor.roleId) {
+                  <p><code>{{ editor.code }}</code></p>
+                } @else {
+                  <label>Identificador
+                    <input type="text" [value]="editor.code" [placeholder]="roleCode()" (input)="setField('code', $event)" maxlength="50" [disabled]="store.busy()" autocomplete="off" aria-describedby="role-code-help">
+                  </label>
+                  <p id="role-code-help">Se genera a partir del nombre. Para personalizarlo, usa de 2 a 50 letras, números o guiones bajos y empieza con una letra.</p>
+                }
+              </details>
+              <fieldset class="permission-picker" [disabled]="store.busy()">
+                <legend>Permisos</legend>
+                <div class="permission-toolbar">
+                  <label>Buscar por acción o herramienta
+                    <input #permissionSearch type="search" [value]="permissionQuery()" (input)="permissionQuery.set(permissionSearch.value)" placeholder="Ej. inventario">
+                  </label>
+                  <span class="permission-count" role="status">
+                    {{ selectedPermissions().size }} {{ selectedPermissions().size === 1 ? 'permiso seleccionado' : 'permisos seleccionados' }}
+                  </span>
+                </div>
+                <div class="permission-groups">
+                  @for (group of permissionGroups(); track group.label) {
+                    <details [open]="!!permissionQuery().trim()">
+                      <summary>{{ group.label }} <span>{{ group.selected }} de {{ group.options.length }}</span></summary>
+                      <ul>
+                        @for (option of group.options; track option.code) {
+                          <li>
+                            <label [class.permission-selected]="selectedPermissions().has(option.code)">
+                              <input type="checkbox" [checked]="selectedPermissions().has(option.code)" (change)="togglePermission(option.code, $event)">
+                              {{ option.label }}
+                            </label>
+                          </li>
+                        }
+                      </ul>
+                    </details>
+                  } @empty {
+                    <p>No hay permisos que coincidan con la búsqueda.</p>
+                  }
+                </div>
+              </fieldset>
+              <div class="platform-governance-page__actions">
+                <nexa-button [disabled]="store.busy() || !canSave()" (click)="save()">{{ editor.roleId ? 'Guardar cambios' : 'Crear rol' }}</nexa-button>
+                <nexa-button variant="secondary" [disabled]="store.busy()" (click)="cancelEdit()">Cancelar</nexa-button>
+              </div>
+            </section>
+          </nexa-surface>
+        }
+      }
+
+      <div class="platform-governance-page__section-heading">
+        <div>
+          <h2>Roles del espacio</h2>
+          @if (store.isCompanyOwner() && !store.canManageRoleDefinitions()) {
+            <p>El administrador del espacio gestiona los roles personalizados.</p>
+          }
+        </div>
+        @if (store.canManageRoleDefinitions() && !draft()) {
+          <nexa-button (click)="startCreate()"><i class="pi pi-plus" aria-hidden="true"></i> Crear rol</nexa-button>
+        }
+      </div>
+      <div class="role-grid">
+        @for (role of view.roles; track role.id) {
+          <nexa-surface>
+            <article class="role-card">
+              <header>
+                <i class="pi pi-users" aria-hidden="true"></i>
+                <nexa-status-chip [tone]="role.status === 'ACTIVE' ? 'success' : 'neutral'">
+                  {{ role.status === 'ACTIVE' ? 'Activo' : 'Inactivo' }}
+                </nexa-status-chip>
+              </header>
+              <div>
+                <h3>{{ role.name }}</h3>
+                <p class="role-scope">{{ scopeLabel(role) }}</p>
+              </div>
+              @if (role.description) { <p>{{ role.description }}</p> }
+              <details class="role-reference">
+                <summary>{{ role.permissions.length }} {{ role.permissions.length === 1 ? 'permiso' : 'permisos' }}</summary>
+                <ul>@for (permission of role.permissions; track permission) { <li>{{ permissionLabel(permission) }}</li> }</ul>
+              </details>
+              @if (store.canEditRoleDefinition(role)) {
+                <div class="platform-governance-page__actions">
+                  <nexa-button size="compact" variant="secondary" [disabled]="store.busy() || !!draft()" (click)="startEdit(role)">Editar</nexa-button>
+                  <nexa-button size="compact" variant="danger" [disabled]="store.busy() || !!draft()" (click)="deactivate(role)">Desactivar</nexa-button>
+                </div>
+              }
+            </article>
+          </nexa-surface>
+        } @empty {
+          <p>Todavía no hay roles en este espacio.</p>
+        }
+      </div>
+    }
+  }
+</section>

@@ -1,0 +1,47 @@
+<fieldset [disabled]="locked()">
+  <legend>Choose dates and times</legend>
+  @let week = days();
+  <div class="week-heading">
+    <strong>{{ week[0].date | date:'MMM d' }} – {{ week[6].date | date:'MMM d, y' }}</strong>
+    <div class="week-nav">
+      <button type="button" aria-label="Previous seven days" (click)="moveWeek(-7)">
+        <i class="pi pi-chevron-left" aria-hidden="true"></i>
+      </button>
+      <button type="button" aria-label="Next seven days" (click)="moveWeek(7)">
+        <i class="pi pi-chevron-right" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+  <div class="week" role="group" aria-label="Dates in this week">
+    @for (day of week; track day.key) {
+      <button type="button"
+        [attr.aria-label]="day.date | date:'fullDate'"
+        [attr.aria-pressed]="day.key === startParts()[0]"
+        (click)="chooseDate(day.key)">
+        <span>{{ day.date | date:'EEE' }}</span>
+        <strong>{{ day.date | date:'d' }}</strong>
+      </button>
+    }
+  </div>
+  <div class="window-edges">
+    <div class="edge">
+      <label>Start date
+        <input type="date" [value]="startParts()[0]" (input)="edit('windowStart', 0, $any($event.target).value)" />
+      </label>
+      <label>Start time
+        <input type="time" [value]="startParts()[1]" (input)="edit('windowStart', 1, $any($event.target).value)" />
+      </label>
+    </div>
+    <div class="edge">
+      <label>End date
+        <input type="date" [value]="endParts()[0]" (input)="edit('windowEnd', 0, $any($event.target).value)" />
+      </label>
+      <label>End time
+        <input type="time" [value]="endParts()[1]" (input)="edit('windowEnd', 1, $any($event.target).value)" />
+      </label>
+    </div>
+  </div>
+  @if (endPrecedesStart()) {
+    <p role="status">The end must be later than the start.</p>
+  }
+</fieldset>

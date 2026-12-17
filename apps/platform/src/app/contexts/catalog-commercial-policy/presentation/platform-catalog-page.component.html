@@ -1,0 +1,252 @@
+<section
+  class="catalog-directory"
+  [attr.aria-busy]="busy()"
+  aria-labelledby="catalog-title"
+>
+  <header class="catalog-header">
+    <h1 id="catalog-title">Catalog</h1>
+    <nexa-button variant="secondary" [disabled]="busy()" (click)="refresh()">
+      <i class="pi pi-refresh" aria-hidden="true"></i> Refresh
+    </nexa-button>
+  </header>
+
+  <nexa-surface>
+    <form
+      class="catalog-filters"
+      aria-label="Search catalog"
+      (ngSubmit)="apply()"
+    >
+      <label for="catalog-search"
+        >Search
+        <input
+          id="catalog-search"
+          name="search"
+          type="search"
+          [(ngModel)]="search"
+          maxlength="140"
+          placeholder="Product name or code"
+        />
+      </label>
+      @if (kind === "products" || kind === "records") {
+        <label for="catalog-brand"
+          >Brand
+          <select
+            id="catalog-brand"
+            name="brand"
+            [(ngModel)]="brand"
+            [disabled]="filterOptionsLoading()"
+          >
+            <option value="">All brands</option>
+            @for (option of brandOptions(); track option.id) {
+              <option [value]="option.name">{{ option.name }}</option>
+            }
+          </select>
+        </label>
+        <label for="catalog-category"
+          >Category
+          <select
+            id="catalog-category"
+            name="category"
+            [(ngModel)]="category"
+            [disabled]="filterOptionsLoading()"
+          >
+            <option value="">All categories</option>
+            @for (option of categoryOptions(); track option.id) {
+              <option [value]="option.name">{{ option.name }}</option>
+            }
+          </select>
+        </label>
+      }
+      <label for="catalog-view"
+        >Browse
+        <select
+          id="catalog-view"
+          name="kind"
+          [ngModel]="kind"
+          (ngModelChange)="changeKind($event)"
+        >
+          <option value="products">Products</option>
+          <option value="brands">Brands</option>
+          <option value="categories">Categories</option>
+          <option value="records">Product records</option>
+        </select>
+      </label>
+      @if (kind === "records") {
+        <label for="catalog-status"
+          >Status
+          <select id="catalog-status" name="status" [(ngModel)]="status">
+            <option value="">All statuses</option>
+            <option value="DRAFT">Draft</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+            <option value="DISCONTINUED">Discontinued</option>
+            <option value="ARCHIVED">Archived</option>
+          </select>
+        </label>
+      }
+      <div class="catalog-filter-actions">
+        <nexa-button type="submit" [disabled]="busy()">Search</nexa-button>
+        @if (search || brand || category || status) {
+          <nexa-button variant="quiet" type="button" (click)="clearFilters()"
+            >Clear filters</nexa-button
+          >
+        }
+      </div>
+    </form>
+    @if (filterOptionsError()) {
+      <p role="alert" class="catalog-filter-notice">
+        {{ filterOptionsError() }}
+      </p>
+    }
+  </nexa-surface>
+
+  @if (error()) {
+    <nexa-surface>
+      <p role="alert" class="catalog-filter-notice">{{ error() }}</p>
+    </nexa-surface>
+  } @else if (busy()) {
+    <div class="catalog-grid">
+      @for (placeholder of [1, 2, 3, 4]; track placeholder) {
+        <nexa-loading-skeleton
+          height="15rem"
+          [attr.aria-hidden]="placeholder !== 1 ? 'true' : null"
+          ariaLabel="Loading catalog"
+        />
+      }
+    </div>
+  } @else if (directory(); as results) {
+    <header class="catalog-results-heading">
+      <h2>
+        {{
+          results.kind === "records"
+            ? "Product records"
+            : results.kind === "products"
+              ? "Products"
+              : results.kind === "brands"
+                ? "Brands"
+                : "Categories"
+        }}
+      </h2>
+      <p role="status">
+        {{ results.page.total | number }}
+        {{ results.page.total === 1 ? "result" : "results" }}
+      </p>
+    </header>
+
+    @if (!results.page.items.length) {
+      <nexa-surface tone="soft">
+        <div class="catalog-empty">
+          <i class="pi pi-search" aria-hidden="true"></i>
+          <h3>No results</h3>
+          @if (search || brand || category || status) {
+            <p>Try a different search or clear the filters.</p>
+            <nexa-button variant="secondary" (click)="clearFilters()"
+              >Clear filters</nexa-button
+            >
+          }
+        </div>
+      </nexa-surface>
+    } @else if (results.kind === "products" || results.kind === "records") {
+      <div class="catalog-grid">
+        @for (item of productCards(); track item.id) {
+          <a
+            class="catalog-card"
+            [routerLink]="['/catalog', item.route, item.id]"
+            [queryParams]="committedFilters()"
+          >
+            <span class="catalog-card__photo" aria-hidden="true">
+              @if (item.image && !imageFailures().has(item.image)) {
+                <img
+                  [src]="item.image"
+                  alt=""
+                  width="320"
+                  height="210"
+                  loading="lazy"
+                  decoding="async"
+                  (error)="imageFailed(item.image)"
+                />
+              } @else {
+                <i class="pi pi-box"></i>
+              }
+            </span>
+            <div class="catalog-card__content">
+              <span class="catalog-card__brand">{{
+                item.brand || "Unbranded"
+              }}</span>
+              <h3>{{ item.name }}</h3>
+              @if (item.category || storageLabel(item.storage)) {
+                <p class="catalog-card__meta">
+                  {{ item.category
+                  }}{{ item.category && storageLabel(item.storage) ? " · " : ""
+                  }}{{ storageLabel(item.storage) }}
+                </p>
+              }
+              <div class="catalog-card__footer">
+                <nexa-status-chip
+                  [tone]="item.status === 'ACTIVE' ? 'success' : 'neutral'"
+                  >{{ statusLabel(item.status) }}</nexa-status-chip
+                >
+                @if (item.skuCount !== null) {
+                  <span
+                    >{{ item.skuCount | number }}
+                    {{ item.skuCount === 1 ? "SKU" : "SKUs" }}</span
+                  >
+                } @else if (item.price; as price) {
+                  <span
+                    >{{ price.currency }}
+                    {{ price.amount | number: "1.2-2" }}</span
+                  >
+                }
+                <i class="pi pi-arrow-up-right" aria-hidden="true"></i>
+              </div>
+            </div>
+          </a>
+        }
+      </div>
+    } @else {
+      <div class="catalog-grid catalog-grid--taxonomy">
+        @for (item of results.page.items; track item.id) {
+          <nexa-surface>
+            <div class="catalog-taxonomy">
+              <div>
+                <h3>{{ item.name }}</h3>
+                @if (item.description) {
+                  <p>{{ item.description }}</p>
+                }
+              </div>
+              <nexa-status-chip
+                [tone]="item.status === 'ACTIVE' ? 'success' : 'neutral'"
+                >{{ statusLabel(item.status) }}</nexa-status-chip
+              >
+              <nexa-button
+                variant="secondary"
+                (click)="chooseTaxonomy(item, results.kind)"
+                >View products</nexa-button
+              >
+            </div>
+          </nexa-surface>
+        }
+      </div>
+    }
+
+    @if (results.page.total > results.page.size) {
+      <nav class="catalog-pagination" aria-label="Catalog pages">
+        <nexa-button
+          variant="secondary"
+          [disabled]="results.page.page === 0"
+          (click)="apply(results.page.page - 1)"
+          >Previous</nexa-button
+        >
+        <span>Page {{ results.page.page + 1 }}</span>
+        <nexa-button
+          variant="secondary"
+          [disabled]="
+            (results.page.page + 1) * results.page.size >= results.page.total
+          "
+          (click)="apply(results.page.page + 1)"
+          >Next</nexa-button
+        >
+      </nav>
+    }
+  }
+</section>

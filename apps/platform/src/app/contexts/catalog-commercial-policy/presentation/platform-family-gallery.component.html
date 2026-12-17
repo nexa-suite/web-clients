@@ -1,0 +1,90 @@
+<div class="gallery-heading">
+  <div>
+    <h2 id="family-gallery-title">Fotos del producto</h2>
+    <p>Muestra el producto de frente, por detrás y en su empaque cuando tengas esas fotos.</p>
+  </div>
+  <nexa-button variant="secondary" [disabled]="loading() || saving()" (click)="refresh()">
+    <i class="pi pi-refresh" aria-hidden="true"></i> Actualizar fotos
+  </nexa-button>
+</div>
+
+@if (readFailed()) {
+  <p role="alert">No se pudo consultar la galería de este producto.</p>
+} @else if (loading()) {
+  <nexa-loading-skeleton height="8rem" ariaLabel="Cargando fotos del producto" />
+} @else if (images().length) {
+  <ol class="photos">
+    @for (image of images(); track image.id; let index = $index) {
+      <li class="photo">
+        <div class="photo__media">
+          @if (source(image); as url) {
+            <img [src]="url" [alt]="image.altText || 'Foto ' + (index + 1)" loading="lazy" (error)="imageUnavailable(image.id)" />
+          } @else {
+            <i class="pi pi-image" role="img" aria-label="Vista previa no disponible"></i>
+          }
+        </div>
+        <div class="photo__caption">
+          <span>{{ image.altText || 'Foto ' + (index + 1) }}</span>
+          @if (index === 0) { <strong>Portada</strong> }
+        </div>
+        @if (image.requiresAuthorization) {
+          @if (pendingDelete() === image.id) {
+            <div class="photo__actions" role="group" aria-label="Confirmar retirada de la foto">
+              <nexa-button variant="quiet" [disabled]="saving()" (click)="pendingDelete.set(null)">Cancelar</nexa-button>
+              <nexa-button variant="secondary" [disabled]="saving() || uncertain()" (click)="remove(image)">Confirmar retirada</nexa-button>
+            </div>
+          } @else {
+            <nexa-button variant="quiet" [disabled]="saving() || uncertain()" [ariaLabel]="'Retirar ' + (image.altText || 'foto ' + (index + 1))"
+              (click)="pendingDelete.set(image.id)">
+              Retirar foto
+            </nexa-button>
+          }
+        }
+      </li>
+    }
+  </ol>
+} @else {
+  <div class="gallery-empty">
+    <i class="pi pi-image" aria-hidden="true"></i>
+    <span>Este producto aún no tiene fotos.</span>
+  </div>
+}
+
+@if ((!readFailed() && canAdd) || draft()) {
+  <div class="upload">
+    <label class="upload__file">
+      <span>Añadir foto</span>
+      <input type="file" accept="image/jpeg,image/png" [disabled]="loading() || saving() || uncertain()"
+        aria-describedby="product-photo-constraints" (change)="chooseFile($event)" />
+    </label>
+    <small id="product-photo-constraints">JPG o PNG de hasta 1 MB. Puedes añadir hasta 8 fotos.</small>
+    @if (draft(); as selected) {
+      <div class="upload__draft">
+        @if (selected.source; as preview) {
+          <img class="upload__preview" [src]="preview" alt="Vista previa del archivo seleccionado" />
+        }
+        <div class="upload__details">
+          <strong>{{ selected.file.name }}</strong>
+          <label>
+            <span>Descripción de la foto (opcional)</span>
+            <input type="text" maxlength="160" placeholder="Ej. Etiqueta de ingredientes"
+              [value]="selected.altText" [disabled]="saving() || uncertain()" (input)="changeAltText($event)" />
+          </label>
+          <div class="photo__actions">
+            <nexa-button [loading]="saving()" [disabled]="loading() || saving()" (click)="upload()">
+              {{ uncertain() ? 'Reintentar carga' : 'Guardar foto' }}
+            </nexa-button>
+            @if (!uncertain()) {
+              <nexa-button variant="quiet" [disabled]="saving()" (click)="clearDraft()">Quitar selección</nexa-button>
+            }
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+} @else if (!readFailed() && !loading()) {
+  <p>Alcanzaste el límite de fotos. Retira una para añadir otra.</p>
+}
+
+@if (error()) { <p class="gallery-error" role="alert">{{ error() }}</p> }
+@if (notice()) { <p role="status">{{ notice() }}</p> }

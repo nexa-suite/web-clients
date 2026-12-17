@@ -1,0 +1,1513 @@
+<section class="fulfillment-workbench" aria-labelledby="fulfillment-title">
+  <header class="fulfillment-workbench__heading">
+    <div>
+      <h1 id="fulfillment-title">Fulfillment</h1>
+      <p>
+        {{ workbench.hasDispatchRead()
+          ? "Confirmed Sales Orders, warehouse work, and current dispatch readiness."
+          : "Confirmed sales orders and warehouse work." }}
+      </p>
+    </div>
+    <nexa-button
+      type="button"
+      variant="secondary"
+      size="compact"
+      (click)="refresh()"
+      >Refresh</nexa-button
+    >
+  </header>
+
+  @let page = workbench.state();
+  @let warehouse = warehouseStore.state();
+  @let dispatchState = dispatchStore.state();
+  <div class="fulfillment-workbench__boards">
+    <section class="fulfillment-panel" aria-labelledby="candidate-title">
+      <div class="fulfillment-panel__heading">
+        <div>
+          <h2 id="candidate-title">Orders to fulfill</h2>
+          <p>Choose a confirmed order to start preparation.</p>
+        </div>
+        @if (page.candidates.status === "ready") {
+          <span class="fulfillment-count">{{
+            page.candidates.value.total
+          }}</span>
+        }
+      </div>
+
+      @switch (page.candidates.status) {
+        @case ("loading") {
+          <p class="fulfillment-state" role="status">
+            Loading confirmed orders…
+          </p>
+          <nexa-loading-skeleton height="2.75rem" ariaLabel="Loading confirmed orders" />
+        }
+        @case ("error") {
+          <div class="fulfillment-state fulfillment-state--error" role="alert">
+            <p>{{ page.candidates.message }}</p>
+            @if (page.candidates.retryable) {
+              <nexa-button
+                type="button"
+                variant="quiet"
+                size="compact"
+                (click)="refresh()"
+              >
+                Try again
+              </nexa-button>
+            }
+          </div>
+        }
+        @case ("ready") {
+          @if (page.candidates.value.items.length === 0) {
+            <p class="fulfillment-state">
+              No confirmed orders are available in this context.
+            </p>
+          } @else {
+            <div class="fulfillment-list">
+              @for (
+                candidate of page.candidates.value.items;
+                track candidate.id
+              ) {
+                <button
+                  class="fulfillment-list__row"
+                  [class.fulfillment-list__row--selected]="
+                    page.order.status !== 'idle' &&
+                    page.order.id === candidate.id
+                  "
+                  type="button"
+                  [attr.aria-pressed]="page.order.status !== 'idle' && page.order.id === candidate.id"
+                  (click)="openOrder(candidate)"
+                >
+                  <span>
+                    <strong>{{ candidate.number }}</strong>
+                    <small
+                      >{{ candidate.lines.length }} lines ·
+                      {{ candidate.status }}</small
+                    >
+                  </span>
+                  <span class="fulfillment-list__arrow" aria-hidden="true"
+                    >›</span
+                  >
+                </button>
+              }
+            </div>
+          }
+        }
+      }
+
+      @if (page.candidates.status === "ready") {
+        <platform-fulfillment-queue-pager label="Order candidate pages"
+          [page]="page.candidates.value.page" [size]="page.candidates.value.size"
+          [total]="page.candidates.value.total" [locked]="!workbench.canChangeCandidatePage()"
+          (move)="changeCandidatePage($event)" />
+      }
+
+      <section
+        class="fulfillment-detail"
+        aria-labelledby="selected-order-title"
+      >
+        <h3 id="selected-order-title">Selected order</h3>
+        @switch (page.order.status) {
+          @case ("idle") {
+            <p class="fulfillment-state">
+              Choose an order to review its current details.
+            </p>
+          }
+          @case ("error") {
+            <div
+              class="fulfillment-state fulfillment-state--error"
+              role="alert"
+            >
+              <p>{{ page.order.message }}</p>
+              @if (page.order.retryable) {
+                <nexa-button
+                  type="button"
+                  variant="quiet"
+                  size="compact"
+                  (click)="retryOrder(page.order.id)"
+                  >Reload order</nexa-button
+                >
+              }
+            </div>
+          }
+          @case ("ready") {
+            @let candidate = page.order.candidate;
+            @let currentOrder = page.order.currentOrder;
+            <dl class="fulfillment-order-facts">
+              <div>
+                <dt>Order</dt>
+                <dd>{{ currentOrder?.number || candidate.number }}</dd>
+              </div>
+              <div>
+                <dt>
+                  {{
+                    currentOrder
+                      ? "Sales Order status"
+                      : "Fulfillment readiness"
+                  }}
+                </dt>
+                <dd>{{ currentOrder?.status || candidate.status }}</dd>
+              </div>
+              <div>
+                <dt>Requested delivery</dt>
+                <dd>
+                  {{
+                    currentOrder?.requestedDeliveryDate ||
+                      "Unavailable"
+                  }}
+                </dd>
+              </div>
+              <div>
+                <dt>Total</dt>
+                <dd>
+                  {{
+                    currentOrder
+                      ? currentOrder.total.toFixed(2) +
+                        " " +
+                        currentOrder.currency
+                      : "Unavailable"
+                  }}
+                </dd>
+              </div>
+              @if (currentOrder?.originType) {
+                <div>
+                  <dt>Origin</dt>
+                  <dd>{{ currentOrder.originType }}</dd>
+                </div>
+              }
+            </dl>
+
+            <ul class="fulfillment-order-lines">
+              @for (
+                line of currentOrder?.lines ?? candidate.lines;
+                track $index
+              ) {
+                <li>
+                  <span>{{ line.itemName }}</span>
+                  <strong>{{ line.quantity }} {{ line.unit }}</strong>
+                </li>
+              }
+            </ul>
+
+            @if (page.order.detailStatus === "loading") {
+              <p class="fulfillment-hint" role="status">
+                Loading order details…
+              </p>
+            } @else if (
+              page.order.detailStatus === "unavailable" ||
+              page.order.detailStatus === "not-requested"
+            ) {
+              <p class="fulfillment-hint">
+                Your role can view the items listed for preparation.
+              </p>
+            } @else if (page.order.detailStatus === "error") {
+              <p class="fulfillment-hint">
+                Full order details are unavailable. You can still prepare the listed items.
+              </p>
+            }
+
+            @if (page.start.status === "success") {
+              <p
+                class="fulfillment-message fulfillment-message--success"
+                role="status"
+                aria-live="polite"
+              >
+                {{ page.start.message }}
+              </p>
+            } @else if (page.start.status === "error") {
+              <p
+                class="fulfillment-message fulfillment-message--error"
+                role="alert"
+              >
+                {{ page.start.message }}
+              </p>
+            }
+
+            @if (currentOrder && currentOrder.status !== "CONFIRMED") {
+              <p class="fulfillment-hint">
+                This order is no longer confirmed. Refresh its current state
+                before starting fulfillment.
+              </p>
+            } @else if (!page.order.ifMatch) {
+              <p class="fulfillment-hint">
+                Refresh the order to load its latest version before starting.
+              </p>
+            } @else if (!workbench.hasFulfillmentManage()) {
+              <p class="fulfillment-hint">
+                Your role can view this order. A warehouse operator can start preparation.
+              </p>
+            } @else if (
+              page.start.status === "error" && !page.start.retryable
+            ) {
+              <nexa-button
+                type="button"
+                variant="quiet"
+                [disabled]="false"
+                (click)="retryOrder(page.order.id)"
+                >Reload current order</nexa-button
+              >
+            } @else {
+              <nexa-button
+                type="button"
+                variant="primary"
+                [loading]="page.start.status === 'preparing' || page.start.status === 'submitting'"
+                [disabled]="!workbench.canStartFulfillment()"
+                (click)="startFulfillment()"
+                >{{
+                  page.start.status === "error"
+                    ? "Retry preparation"
+                    : "Start fulfillment"
+                }}</nexa-button
+              >
+              <p class="fulfillment-hint">
+                Stock and warehouse access are checked before preparation starts.
+              </p>
+            }
+          }
+        }
+      </section>
+    </section>
+
+    <section class="fulfillment-panel" aria-labelledby="warehouse-title">
+      <div class="fulfillment-panel__heading">
+        <div>
+          <h2 id="warehouse-title">Warehouse work</h2>
+          <p>
+            Pick, pack, and check the goods for each order.
+          </p>
+        </div>
+        @if (page.warehouseWork.status === "ready") {
+          <span class="fulfillment-count">{{
+            page.warehouseWork.value.totalItems
+          }}</span>
+        }
+      </div>
+
+      @switch (page.warehouseWork.status) {
+        @case ("loading") {
+          <p class="fulfillment-state" role="status">Loading warehouse work…</p>
+          <nexa-loading-skeleton height="2.75rem" ariaLabel="Loading warehouse work" />
+        }
+        @case ("error") {
+          <div class="fulfillment-state fulfillment-state--error" role="alert">
+            <p>{{ page.warehouseWork.message }}</p>
+            @if (page.warehouseWork.retryable) {
+              <nexa-button
+                type="button"
+                variant="quiet"
+                size="compact"
+                (click)="refresh()"
+              >
+                Try again
+              </nexa-button>
+            }
+          </div>
+        }
+        @case ("ready") {
+          @if (page.warehouseWork.value.items.length === 0) {
+            <p class="fulfillment-state">
+              There are no orders to prepare in your assigned warehouses.
+            </p>
+          } @else {
+            <div class="fulfillment-list">
+              @for (
+                work of page.warehouseWork.value.items;
+                track work.fulfillmentId
+              ) {
+                <article class="fulfillment-list__item">
+                  <div class="fulfillment-list__row-content">
+                    <div class="fulfillment-item__title">
+                      <strong>{{ work.orderNumber ? "Order " + work.orderNumber : "Warehouse preparation" }}</strong>
+                      <nexa-status-chip [tone]="statusTone(work.status)">{{
+                        work.status.replaceAll('_', ' ')
+                      }}</nexa-status-chip>
+                    </div>
+                    <small
+                      >{{ work.lineCount }} {{ work.lineCount === 1 ? "line" : "lines" }}</small
+                    >
+                  </div>
+                  <nexa-button
+                    type="button"
+                    variant="quiet"
+                    size="compact"
+                    (click)="inspectWork(work)"
+                    >{{
+                      warehouse.status !== "idle" &&
+                      warehouse.id === work.fulfillmentId
+                        ? "Close"
+                        : "Inspect"
+                    }}</nexa-button
+                  >
+                </article>
+              }
+            </div>
+          }
+        }
+      }
+
+      @if (page.warehouseWork.status === "ready") {
+        <platform-fulfillment-queue-pager label="Warehouse work pages"
+          [page]="page.warehouseWork.value.page" [size]="page.warehouseWork.value.size"
+          [total]="page.warehouseWork.value.totalItems" (move)="workbench.changeQueuePage('warehouseWork', $event)" />
+      }
+
+      @if (warehouse.status === "loading") {
+        <p class="fulfillment-state" role="status">
+          Loading fulfillment allocation…
+        </p>
+        <nexa-loading-skeleton height="3rem" ariaLabel="Loading fulfillment allocation" />
+      } @else if (warehouse.status === "error") {
+        <p class="fulfillment-message fulfillment-message--error" role="alert">
+          {{ warehouse.message }}
+        </p>
+        @if (warehouse.retryable) {
+          <nexa-button
+            type="button"
+            variant="quiet"
+            size="compact"
+            (click)="reloadWarehouseInspection()"
+            >Reload warehouse work</nexa-button
+          >
+        }
+      } @else if (warehouse.status === "ready") {
+        @let inspection = warehouse;
+        <div class="fulfillment-inspection">
+          <div class="fulfillment-panel__heading">
+            <h3>{{ warehouseOrderNumber() ? "Order " + warehouseOrderNumber() : "Warehouse preparation" }}</h3>
+            <nexa-status-chip [tone]="statusTone(inspection.fulfillment.status)">{{
+              inspection.fulfillment.status.replaceAll('_', ' ')
+            }}</nexa-status-chip>
+          </div>
+          <ol class="fulfillment-stages" aria-label="Fulfillment stage progress">
+            @for (stage of warehouseStages; track stage) {
+              @let stepState = stageState(inspection.fulfillment.status, stage);
+              <li
+                class="fulfillment-stages__step"
+                [class.fulfillment-stages__step--done]="stepState === 'done'"
+                [class.fulfillment-stages__step--current]="stepState === 'current'"
+                [attr.aria-current]="stepState === 'current' ? 'step' : null"
+              >
+                {{ stageLabel(stage) }}
+              </li>
+            }
+          </ol>
+          @let warehouseHandoff = warehouseHandoffGuidance(inspection);
+          <aside
+            class="fulfillment-handoff"
+            [attr.data-tone]="warehouseHandoff.tone"
+            data-testid="warehouse-handoff-banner"
+            aria-label="Warehouse handoff status"
+          >
+            <div class="fulfillment-handoff__header">
+              <strong>Next actor</strong>
+              <nexa-status-chip [tone]="warehouseHandoff.tone">{{
+                warehouseHandoff.nextActor
+              }}</nexa-status-chip>
+            </div>
+            <p>{{ warehouseHandoff.summary }}</p>
+            @if (warehouseHandoff.missing.length) {
+              <ul class="fulfillment-handoff__list">
+                @for (step of warehouseHandoff.missing; track $index) {
+                  <li>
+                    <strong>{{ step.actor }}:</strong> {{ step.item }}
+                  </li>
+                }
+              </ul>
+            }
+          </aside>
+          <details class="nexa-references">
+            <summary>Preparation references</summary>
+            <dl class="fulfillment-order-facts">
+              <div><dt>Fulfillment</dt><dd>{{ inspection.fulfillment.id }} · v{{ inspection.fulfillment.version }}</dd></div>
+              <div><dt>Allocation</dt><dd>{{ inspection.allocation.allocationId }} · v{{ inspection.allocation.version }}</dd></div>
+            </dl>
+          </details>
+
+          @if (inspection.allocation.lines.length > 0) {
+            <section
+              class="fulfillment-allocation-summary"
+              aria-label="Allocated physical lines"
+            >
+              <h4>Allocated lines &amp; lots</h4>
+              <ul class="fulfillment-allocation-lines">
+                @for (
+                  line of inspection.allocation.lines;
+                  track line.physicalAllocationLineId
+                ) {
+                  <li>
+                    <div class="fulfillment-allocation-lines__header">
+                      <strong>{{ line.catalogItemId }}</strong>
+                      <span
+                        >{{ line.remainingQuantity }} {{ line.unit }}
+                        remaining</span
+                      >
+                    </div>
+                    <details class="nexa-references">
+                      <summary>Lot and warehouse references</summary>
+                      <small>Lot: {{ line.lotId || "Not assigned" }} · Warehouse: {{ line.warehouseId }}</small>
+                    </details>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+
+          @if (!inspection.etag) {
+            <p class="fulfillment-hint" role="alert">
+              Refresh the preparation details before recording changes.
+            </p>
+          }
+          @if (!workbench.hasFulfillmentManage()) {
+            <p class="fulfillment-hint">
+              You have read-only access to this warehouse work.
+            </p>
+          }
+
+          @if (inspection.command.status === "preparing") {
+            <p class="fulfillment-hint" role="status">
+              Preparing a scoped retry key for {{ inspection.command.action }}…
+            </p>
+          } @else if (inspection.command.status === "submitting") {
+            <p class="fulfillment-hint" role="status">
+              Sending {{ inspection.command.action }}…
+            </p>
+          } @else if (inspection.command.status === "success") {
+            <p
+              class="fulfillment-message fulfillment-message--success"
+              role="status"
+            >
+              {{ inspection.command.message }}
+            </p>
+          } @else if (inspection.command.status === "error") {
+            <div
+              class="fulfillment-message"
+              [class.fulfillment-message--warning]="inspection.command.staleConflict"
+              [class.fulfillment-message--error]="!inspection.command.staleConflict"
+              role="alert"
+            >
+              <p>{{ inspection.command.message }}</p>
+              <div class="fulfillment-message__actions">
+                @if (inspection.command.key && inspection.command.storageKey) {
+                  <nexa-button
+                    type="button"
+                    variant="quiet"
+                    size="compact"
+                    (click)="retryFulfillmentCommand()"
+                    >Retry the same command</nexa-button
+                  >
+                }
+                <nexa-button
+                  type="button"
+                  variant="quiet"
+                  size="compact"
+                  (click)="reloadWarehouseInspection()"
+                  >Reload current work</nexa-button
+                >
+              </div>
+            </div>
+          }
+
+          @if (inspection.fulfillment.status === "ALLOCATED") {
+            <p class="fulfillment-hint">
+              Start picking to open the API-controlled picking state for this
+              allocated fulfillment.
+            </p>
+            <nexa-button
+              type="button"
+              variant="primary"
+              [disabled]="!warehouseStore.canStartPicking(inspection)"
+              [loading]="inspection.command.status === 'submitting'"
+              (click)="startPicking()"
+              >Start picking</nexa-button
+            >
+          } @else if (inspection.fulfillment.status === "PICKING") {
+            <div class="fulfillment-picking">
+              <h4>Confirm picked goods</h4>
+              <p class="fulfillment-hint">
+                Enter actual quantities and scanned lot and warehouse IDs for
+                each physical allocation line. The API validates every line
+                against the current allocation.
+              </p>
+              @for (row of warehouseStore.pickingRows(inspection); track row.key) {
+                <fieldset class="fulfillment-observation">
+                  <legend>{{ row.fulfillmentLine.catalogItemId }}</legend>
+                  @if (row.allocationLine) {
+                    <p class="fulfillment-hint">
+                      Expected {{ row.allocationLine.remainingQuantity }}
+                      {{ row.allocationLine.unit }} · allocated lot
+                      {{ row.allocationLine.lotId || "not assigned" }} ·
+                      warehouse {{ row.allocationLine.warehouseId || "not assigned" }}
+                    </p>
+                  } @else {
+                    <p class="fulfillment-hint fulfillment-message--error">
+                      No current physical allocation line matches this
+                      fulfillment line.
+                    </p>
+                  }
+                  <label>
+                    Actual picked quantity ({{ row.fulfillmentLine.unit }})
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      [max]="row.allocationLine?.remainingQuantity ?? row.fulfillmentLine.allocatedQuantity"
+                      [value]="warehouseStore.pickingObservation(inspection, row.key).quantity"
+                      [disabled]="!workbench.hasFulfillmentManage() || warehouseStore.isCommandLocked(inspection.command)"
+                      (input)="warehouseStore.setPickingObservation(row.key, 'quantity', $any($event.target).value)"
+                    />
+                  </label>
+                  @if (row.allocationLine) {
+                    <label>
+                      Observed lot ID
+                      <input
+                        type="text"
+                        autocomplete="off"
+                        placeholder="Enter the scanned lot ID"
+                        [value]="warehouseStore.pickingObservation(inspection, row.key).lotId"
+                        [disabled]="!workbench.hasFulfillmentManage() || warehouseStore.isCommandLocked(inspection.command)"
+                        (input)="warehouseStore.setPickingObservation(row.key, 'lotId', $any($event.target).value)"
+                      />
+                    </label>
+                    <label>
+                      Observed warehouse ID
+                      <input
+                        type="text"
+                        autocomplete="off"
+                        placeholder="Enter the scanned warehouse ID"
+                        [value]="warehouseStore.pickingObservation(inspection, row.key).warehouseId"
+                        [disabled]="!workbench.hasFulfillmentManage() || warehouseStore.isCommandLocked(inspection.command)"
+                        (input)="warehouseStore.setPickingObservation(row.key, 'warehouseId', $any($event.target).value)"
+                      />
+                    </label>
+                  }
+                </fieldset>
+              }
+              <nexa-button
+                type="button"
+                variant="primary"
+                [disabled]="!warehouseStore.canConfirmPicking(inspection)"
+                [loading]="inspection.command.status === 'submitting'"
+                (click)="confirmPicking()"
+                >Confirm picking</nexa-button
+              >
+            </div>
+          } @else if (inspection.fulfillment.status === "SHORTAGE") {
+            <p class="fulfillment-hint">
+              The API recorded a picking shortage. Confirm the exact shortfall
+              with a reason before packing can continue.
+            </p>
+            <label>
+              Shortage resolution reason
+              <textarea
+                rows="3"
+                maxlength="2000"
+                [value]="warehouseStore.shortageReason(inspection)"
+                [disabled]="!workbench.hasFulfillmentManage() || warehouseStore.isCommandLocked(inspection.command)"
+                (input)="warehouseStore.setShortageReason($any($event.target).value)"
+              ></textarea>
+            </label>
+            <nexa-button
+              type="button"
+              variant="primary"
+              [disabled]="!warehouseStore.canResolveShortage(inspection)"
+              [loading]="inspection.command.status === 'submitting'"
+              (click)="resolveShortage()"
+              >Resolve recorded shortage</nexa-button
+            >
+          } @else if (inspection.fulfillment.status === "PICKED") {
+            <nexa-button
+              type="button"
+              variant="primary"
+              [disabled]="!warehouseStore.canPack(inspection)"
+              [loading]="inspection.command.status === 'submitting'"
+              (click)="packFulfillment()"
+              >Pack fulfillment</nexa-button
+            >
+          } @else if (inspection.fulfillment.status === "PACKED") {
+            <nexa-button
+              type="button"
+              variant="primary"
+              [disabled]="!warehouseStore.canStage(inspection)"
+              [loading]="inspection.command.status === 'submitting'"
+              (click)="stageFulfillment()"
+              >Stage fulfillment</nexa-button
+            >
+          } @else if (inspection.fulfillment.status === "STAGED") {
+            <nexa-button
+              type="button"
+              variant="primary"
+              [disabled]="!warehouseStore.canMarkReadyForDispatch(inspection)"
+              [loading]="inspection.command.status === 'submitting'"
+              (click)="markReadyForDispatch()"
+              >Mark ready for dispatch</nexa-button
+            >
+          } @else if (inspection.fulfillment.status === "READY_FOR_DISPATCH") {
+            <section class="fulfillment-picking" aria-labelledby="outgoing-check-title">
+              <h4 id="outgoing-check-title">Confirm outgoing goods</h4>
+              @if (inspection.outgoingCheck) {
+                <p
+                  class="fulfillment-hint"
+                  [class.fulfillment-message--error]="!inspection.outgoingCheck.current || !inspection.outgoingCheck.matches || inspection.outgoingCheck.openDiscrepancy"
+                >
+                  Latest outgoing check:
+                  {{ inspection.outgoingCheck.current ? "current" : "stale" }} ·
+                  {{ inspection.outgoingCheck.matches ? "matches allocation" : "discrepancy recorded" }}
+                  @if (inspection.outgoingCheck.openDiscrepancy) {
+                    · discrepancy unresolved
+                  }
+                </p>
+                <details class="nexa-references">
+                  <summary>Outgoing check references</summary>
+                  <p class="fulfillment-hint">Check ID: {{ inspection.outgoingCheck.id }}</p>
+                  @for (line of inspection.outgoingCheck.lines; track line.physicalAllocationLineId) {
+                    <p class="fulfillment-hint">
+                      Physical line {{ line.physicalAllocationLineId }} ·
+                      observed {{ line.observedQuantity }} {{ line.unit }} ·
+                      lot {{ line.observedLotId || "not observed" }}
+                    </p>
+                  }
+                </details>
+              }
+              @if (warehouseStore.showOutgoingResolution(inspection)) {
+                <fieldset class="fulfillment-observation">
+                  <legend>Resolve outgoing discrepancy</legend>
+                  <p class="fulfillment-hint">
+                    The recount matches the allocation. Record why the discrepancy can be closed.
+                  </p>
+                  <label>
+                    Resolution reason
+                    <input
+                      required
+                      type="text"
+                      maxlength="1000"
+                      [value]="warehouseStore.outgoingResolutionReason(inspection)"
+                      [disabled]="warehouseStore.isCommandLocked(inspection.command)"
+                      (input)="warehouseStore.setOutgoingResolutionReason($any($event.target).value)"
+                    />
+                  </label>
+                  <nexa-button
+                    type="button"
+                    variant="primary"
+                    [disabled]="!warehouseStore.canResolveOutgoingDiscrepancy(inspection)"
+                    [loading]="inspection.command.status === 'submitting' && inspection.command.action === 'outgoing-discrepancy-resolution'"
+                    (click)="resolveWarehouseOutgoingDiscrepancy()"
+                    >Resolve outgoing discrepancy</nexa-button
+                  >
+                </fieldset>
+              } @else if (inspection.outgoingCheck?.openDiscrepancy) {
+                <p class="fulfillment-hint">
+                  Recount the staged goods and record a matching check to resolve the discrepancy.
+                </p>
+              }
+              <p class="fulfillment-hint">
+                Physically inspect the staged goods after final assignment or
+                schedule changes. The API compares each observed quantity and
+                lot with the current physical allocation.
+              </p>
+              @for (line of inspection.allocation.lines; track line.physicalAllocationLineId) {
+                <fieldset class="fulfillment-observation">
+                  <legend>{{ line.catalogItemId }}</legend>
+                  <p class="fulfillment-hint">
+                    Expected {{ line.remainingQuantity }} {{ line.unit }}
+                  </p>
+                  <label>
+                    Observed quantity ({{ line.unit }})
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      [value]="warehouseStore.outgoingObservation(inspection, line.physicalAllocationLineId).quantity"
+                      [disabled]="!workbench.hasFulfillmentManage() || warehouseStore.isCommandLocked(inspection.command)"
+                      (input)="warehouseStore.setOutgoingObservation(line.physicalAllocationLineId, 'quantity', $any($event.target).value)"
+                    />
+                  </label>
+                  <label>
+                    Observed lot ID
+                    <input
+                      type="text"
+                      autocomplete="off"
+                      placeholder="Enter the observed lot ID"
+                      [value]="warehouseStore.outgoingObservation(inspection, line.physicalAllocationLineId).lotId"
+                      [disabled]="!workbench.hasFulfillmentManage() || warehouseStore.isCommandLocked(inspection.command)"
+                      (input)="warehouseStore.setOutgoingObservation(line.physicalAllocationLineId, 'lotId', $any($event.target).value)"
+                    />
+                  </label>
+                </fieldset>
+              }
+              @if (workbench.hasFulfillmentManage()) {
+                <nexa-button
+                  type="button"
+                  variant="secondary"
+                  [disabled]="!warehouseStore.canRecordOutgoingCheck(inspection)"
+                  [loading]="inspection.command.status === 'submitting' && inspection.command.action === 'outgoing-goods-check'"
+                  (click)="recordWarehouseOutgoingCheck()"
+                  >Record outgoing goods check</nexa-button
+                >
+              } @else {
+                <p class="fulfillment-hint">
+                  Recording physical evidence requires the current
+                  fulfillment.manage permission.
+                </p>
+              }
+            </section>
+          }
+        </div>
+      }
+    </section>
+
+    @if (workbench.hasDispatchRead()) {
+    <section class="fulfillment-panel" aria-labelledby="dispatch-title">
+      <div class="fulfillment-panel__heading">
+        <div>
+          <h2 id="dispatch-title">Dispatch readiness</h2>
+          <p>Plan a delivery window, assign a driver, and record handoff.</p>
+        </div>
+        @if (page.dispatchReadiness.status === "ready") {
+          <span class="fulfillment-count">{{
+            page.dispatchReadiness.value.totalItems
+          }}</span>
+        }
+      </div>
+
+      @switch (page.dispatchReadiness.status) {
+        @case ("loading") {
+          <p class="fulfillment-state" role="status">
+            Loading dispatch readiness…
+          </p>
+          <nexa-loading-skeleton height="2.75rem" ariaLabel="Loading dispatch readiness" />
+        }
+        @case ("error") {
+          <div class="fulfillment-state fulfillment-state--error" role="alert">
+            <p>{{ page.dispatchReadiness.message }}</p>
+            @if (page.dispatchReadiness.retryable) {
+              <nexa-button
+                type="button"
+                variant="quiet"
+                size="compact"
+                (click)="refresh()"
+              >
+                Try again
+              </nexa-button>
+            }
+          </div>
+        }
+        @case ("ready") {
+          @if (page.dispatchReadiness.value.items.length === 0) {
+            <p class="fulfillment-state">
+              There are no shipments to coordinate in this workspace.
+            </p>
+          } @else {
+            <div class="fulfillment-list">
+              @for (
+                readiness of page.dispatchReadiness.value.items;
+                track readiness.fulfillmentId
+              ) {
+                <article
+                  class="dispatch-readiness"
+                  [class.dispatch-readiness--ready]="readiness.ready"
+                >
+                  <div class="dispatch-readiness__heading">
+                    <strong>{{ readiness.orderNumber ? "Order " + readiness.orderNumber : "Shipment" }}</strong>
+                    @if (readiness.fulfillmentStatus === 'HANDED_OVER' || readiness.fulfillmentStatus === 'COMPLETED') {
+                      <nexa-status-chip [tone]="statusTone(readiness.deliveryStatus || readiness.fulfillmentStatus)">
+                        {{ (readiness.deliveryStatus || readiness.fulfillmentStatus).replaceAll('_', ' ') }}
+                      </nexa-status-chip>
+                    } @else {
+                      <nexa-status-chip [tone]="readiness.ready ? 'success' : 'neutral'">
+                        {{ readiness.ready ? "Ready" : "In preparation" }}
+                      </nexa-status-chip>
+                    }
+                  </div>
+                  @if (readiness.customerName) { <span>{{ readiness.customerName }}</span> }
+                  <small>
+                    {{ readiness.fulfillmentStatus.replaceAll('_', ' ') }}
+                    @if (readiness.priority) { · {{ readiness.priority }} priority }
+                  </small>
+                  @if (readiness.fulfillmentStatus !== 'HANDED_OVER' && readiness.fulfillmentStatus !== 'COMPLETED' && readiness.reasons.length) {
+                    <ul>
+                      @for (reason of readiness.reasons; track reason) {
+                        <li>{{ dispatchReason[reason] ?? reason.replaceAll('_', ' ') }}</li>
+                      }
+                    </ul>
+                  }
+                  <nexa-button
+                    type="button"
+                    variant="quiet"
+                    size="compact"
+                    (click)="inspectDispatch(readiness)"
+                    >{{
+                      dispatchState.status !== "idle" &&
+                      dispatchState.id === readiness.fulfillmentId
+                        ? "Close"
+                        : readiness.deliveryId
+                          ? "Inspect delivery"
+                          : "Inspect dispatch"
+                    }}</nexa-button
+                  >
+                </article>
+              }
+            </div>
+          }
+        }
+      }
+
+      @if (page.dispatchReadiness.status === "ready") {
+        <platform-fulfillment-queue-pager label="Dispatch readiness pages"
+          [page]="page.dispatchReadiness.value.page" [size]="page.dispatchReadiness.value.size"
+          [total]="page.dispatchReadiness.value.totalItems" (move)="workbench.changeQueuePage('dispatchReadiness', $event)" />
+      }
+
+    </section>
+
+      @if (dispatchState.status === "loading") {
+        <p class="fulfillment-state" role="status">
+          Loading current dispatch details…
+        </p>
+        <nexa-loading-skeleton height="3.5rem" ariaLabel="Loading current dispatch details" />
+      } @else if (dispatchState.status === "error") {
+        <div class="fulfillment-state fulfillment-state--error" role="alert">
+          <p>{{ dispatchState.message }}</p>
+          @if (dispatchState.retryable) {
+            <nexa-button
+              type="button"
+              variant="quiet"
+              size="compact"
+              (click)="reloadDispatchInspection()"
+              >Reload dispatch state</nexa-button
+            >
+          }
+        </div>
+      } @else if (dispatchState.status === "ready") {
+        @let dispatch = dispatchState;
+        @let dispatchDraft = dispatchStore.dispatchForm(dispatch.id);
+        @let handedOver = dispatch.fulfillment.status === "HANDED_OVER" || dispatch.fulfillment.status === "COMPLETED";
+        @let driverRecorded = !!dispatch.assignment && (handedOver || dispatch.assignment.current);
+        @let checkRecorded = !!dispatch.outgoingCheck && dispatch.outgoingCheck.matches &&
+          !dispatch.outgoingCheck.openDiscrepancy && (handedOver || dispatch.outgoingCheck.current);
+        <section
+          class="fulfillment-panel dispatch-detail"
+          #dispatchInspection
+          tabindex="-1"
+          aria-labelledby="dispatch-detail-title"
+        >
+          <header class="dispatch-heading">
+            <div class="dispatch-heading__identity">
+              <span class="dispatch-glyph" aria-hidden="true"><i class="pi pi-truck"></i></span>
+              <div>
+                <h3 id="dispatch-detail-title">
+                  {{ dispatch.readiness.orderNumber ? "Order " + dispatch.readiness.orderNumber : "Shipment details" }}
+                </h3>
+                @if (dispatch.readiness.customerName) { <p>{{ dispatch.readiness.customerName }}</p> }
+              </div>
+            </div>
+            <nexa-status-chip [tone]="statusTone(dispatch.fulfillment.status)">
+              {{ dispatch.fulfillment.status.replaceAll('_', ' ') | titlecase }}
+            </nexa-status-chip>
+            @if (!dispatchStore.isCommandLocked(dispatch.command) && !dispatchStore.isPodCommandLocked(dispatch.podCommand) && (dispatch.podCommand.status !== 'error' || dispatch.podCommand.staleConflict)) {
+              <nexa-button
+                type="button"
+                variant="quiet"
+                size="compact"
+                [disabled]="dispatchStore.isCommandLocked(dispatch.command) || dispatchStore.isPodCommandLocked(dispatch.podCommand)"
+                (click)="reloadDispatchInspection()"
+                >Refresh dispatch details</nexa-button
+              >
+            }
+          </header>
+          @let dispatchHandoff = dispatchHandoffGuidance(dispatch);
+          <aside
+            class="fulfillment-handoff"
+            [attr.data-tone]="dispatchHandoff.tone"
+            data-testid="dispatch-handoff-banner"
+            aria-label="Dispatch handoff status"
+          >
+            <div class="fulfillment-handoff__header">
+              <strong>Next actor</strong>
+              <nexa-status-chip [tone]="dispatchHandoff.tone">{{
+                dispatchHandoff.nextActor
+              }}</nexa-status-chip>
+            </div>
+            <p>{{ dispatchHandoff.summary }}</p>
+            @if (dispatchHandoff.missing.length) {
+              <ul class="fulfillment-handoff__list">
+                @for (step of dispatchHandoff.missing; track $index) {
+                  <li>
+                    <strong>{{ step.actor }}:</strong> {{ step.item }}
+                  </li>
+                }
+              </ul>
+            }
+          </aside>
+          <ol class="dispatch-checklist" aria-label="Dispatch coordination steps">
+            <li>
+              <button type="button" (click)="focusDispatchStep('dispatch-window-title')">
+                <span class="dispatch-card-label"><i class="pi pi-calendar" aria-hidden="true"></i> Schedule</span>
+                @if (dispatch.readiness.windowStart && dispatch.readiness.windowEnd) {
+                  <strong>{{ dispatch.readiness.windowStart | date:'EEE, MMM d' }}</strong>
+                  <nexa-status-chip tone="info">Planned</nexa-status-chip>
+                } @else {
+                  <strong>Choose a date</strong>
+                  <span class="dispatch-card-status">Pending</span>
+                }
+              </button>
+            </li>
+            <li>
+              <button type="button" (click)="focusDispatchStep('driver-assignment-title')">
+                <span class="dispatch-card-label"><i class="pi pi-user" aria-hidden="true"></i> Driver</span>
+                <strong>{{ driverRecorded && dispatch.assignment ? dispatch.assignment.responsibleDisplayName : "Assign a driver" }}</strong>
+                @if (driverRecorded) {
+                  <nexa-status-chip tone="success">Assigned</nexa-status-chip>
+                } @else if (dispatch.assignment) {
+                  <nexa-status-chip tone="warning">Needs review</nexa-status-chip>
+                } @else {
+                  <span class="dispatch-card-status">Pending</span>
+                }
+              </button>
+            </li>
+            <li>
+              <button type="button" (click)="focusDispatchStep('outgoing-check-title')">
+                <span class="dispatch-card-label"><i class="pi pi-check-circle" aria-hidden="true"></i> Goods check</span>
+                <strong>{{ dispatch.allocation.lines.length }} {{ dispatch.allocation.lines.length === 1 ? 'line' : 'lines' }}</strong>
+                @if (checkRecorded) {
+                  <nexa-status-chip tone="success">Verified</nexa-status-chip>
+                } @else if (dispatch.outgoingCheck) {
+                  <nexa-status-chip tone="warning">Needs review</nexa-status-chip>
+                } @else {
+                  <span class="dispatch-card-status">Pending</span>
+                }
+              </button>
+            </li>
+            <li>
+              <button type="button" (click)="focusDispatchStep('handoff-title')">
+                <span class="dispatch-card-label"><i class="pi pi-truck" aria-hidden="true"></i> Handoff</span>
+                <strong>{{ handedOver ? 'Handed over' : 'Pending' }}</strong>
+                @if (dispatch.delivery?.dispatchedAt; as dispatchedAt) {
+                  <span class="dispatch-card-status">{{ dispatchedAt | date:'MMM d, h:mm a' }}</span>
+                }
+              </button>
+            </li>
+            <li>
+              <button type="button" (click)="focusDispatchStep('pod-title')">
+                <span class="dispatch-card-label"><i class="pi pi-file" aria-hidden="true"></i> Delivery</span>
+                <strong>{{ (dispatch.delivery?.status ?? 'Pending').replaceAll('_', ' ') | titlecase }}</strong>
+                @if (dispatch.pod?.status; as proofStatus) {
+                  <span class="dispatch-card-status">{{ proofStatus | titlecase }} proof</span>
+                }
+              </button>
+            </li>
+          </ol>
+          @if (!dispatch.etag) {
+            <p class="fulfillment-hint" role="alert">
+              Refresh the dispatch details before recording changes.
+            </p>
+          }
+
+          @if (dispatch.command.status === "preparing") {
+            <p class="fulfillment-hint" role="status">
+              Preparing a scoped retry key for {{ dispatch.command.action }}…
+            </p>
+          } @else if (dispatch.command.status === "submitting") {
+            <p class="fulfillment-hint" role="status">
+              Sending {{ dispatch.command.action }}…
+            </p>
+          } @else if (dispatch.command.status === "success") {
+            <p
+              class="fulfillment-message fulfillment-message--success"
+              role="status"
+            >
+              {{ dispatch.command.message }}
+            </p>
+          } @else if (dispatch.command.status === "error") {
+            <div
+              class="fulfillment-message"
+              [class.fulfillment-message--warning]="dispatch.command.staleConflict"
+              [class.fulfillment-message--error]="!dispatch.command.staleConflict"
+              role="alert"
+            >
+              <p>{{ dispatch.command.message }}</p>
+              <div class="fulfillment-message__actions">
+                @if (dispatch.command.key && dispatch.command.storageKey) {
+                  <nexa-button
+                    type="button"
+                    variant="quiet"
+                    size="compact"
+                    (click)="retryDispatchCommand()"
+                    >Retry the same command</nexa-button
+                  >
+                }
+                <nexa-button
+                  type="button"
+                  variant="quiet"
+                  size="compact"
+                  (click)="reloadDispatchInspection()"
+                  >Reload current dispatch state</nexa-button
+                >
+              </div>
+            </div>
+          }
+
+          <div class="dispatch-workspace">
+          <section class="dispatch-step dispatch-workspace__window" aria-labelledby="dispatch-window-title">
+            <h4 id="dispatch-window-title" tabindex="-1"><i class="pi pi-calendar" aria-hidden="true"></i> Delivery window</h4>
+            @if (dispatch.readiness.windowStart && dispatch.readiness.windowEnd) {
+              <div class="dispatch-window-times">
+                <div>
+                  <span>Starts</span>
+                  <time [attr.datetime]="dispatch.readiness.windowStart">
+                    <strong>{{ dispatch.readiness.windowStart | date:'shortTime' }}</strong>
+                    <span>{{ dispatch.readiness.windowStart | date:'EEE, MMM d, y' }}</span>
+                  </time>
+                </div>
+                <div>
+                  <span>Ends</span>
+                  <time [attr.datetime]="dispatch.readiness.windowEnd">
+                    <strong>{{ dispatch.readiness.windowEnd | date:'shortTime' }}</strong>
+                    <span>{{ dispatch.readiness.windowEnd | date:'EEE, MMM d, y' }}</span>
+                  </time>
+                </div>
+              </div>
+            } @else if (
+              dispatch.readiness.windowStart === null &&
+              dispatch.readiness.windowEnd === null
+            ) {
+              @if (dispatch.assignment) {
+                <p class="fulfillment-hint">
+                  The delivery window must be set before assigning a driver.
+                </p>
+              } @else if (dispatchStore.canSchedule() && dispatchStore.canRead()) {
+                <platform-dispatch-window-calendar
+                  [start]="dispatchDraft.windowStart"
+                  [end]="dispatchDraft.windowEnd"
+                  [locked]="dispatchStore.isCommandLocked(dispatch.command)"
+                  (windowEdit)="dispatchStore.setDispatchWindow($event.field, $event.value)"
+                />
+                <label>
+                  Planning reason
+                  <textarea
+                    rows="2"
+                    maxlength="2000"
+                    [value]="dispatchDraft.windowReason"
+                    [disabled]="dispatchStore.isCommandLocked(dispatch.command)"
+                    (input)="dispatchStore.setDispatchWindowReason($any($event.target).value)"
+                  ></textarea>
+                </label>
+                <nexa-button
+                  type="button"
+                  variant="secondary"
+                  [disabled]="!dispatchStore.canPlanDispatchWindow(dispatch)"
+                  [loading]="dispatch.command.status === 'submitting'"
+                  (click)="planDispatchWindow()"
+                  >Plan dispatch window</nexa-button
+                >
+              } @else {
+                <p class="fulfillment-hint">
+                  A delivery window is not recorded. Planning requires the
+                  current dispatch.read and dispatch.schedule permissions.
+                </p>
+              }
+            } @else {
+              <p class="fulfillment-hint" role="alert">
+                The current API returned an incomplete delivery window. Reload
+                the dispatch state before planning.
+              </p>
+            }
+          </section>
+
+          <section class="dispatch-step" aria-labelledby="driver-assignment-title">
+            <h4 id="driver-assignment-title" tabindex="-1"><i class="pi pi-user" aria-hidden="true"></i> Driver assignment</h4>
+            @if (driverRecorded && dispatch.assignment) {
+              <div class="assigned-driver">
+                <span class="dispatch-glyph" aria-hidden="true"><i class="pi pi-user"></i></span>
+                <div><strong>{{ dispatch.assignment.responsibleDisplayName }}</strong><span>Assigned driver</span></div>
+              </div>
+            } @else if (dispatch.assignment) {
+              <p class="fulfillment-hint" role="alert">
+                This assignment belongs to an earlier version of the fulfillment.
+                Refresh the dispatch details before proceeding.
+              </p>
+            } @else {
+              <p class="fulfillment-hint">
+                No current driver assignment is recorded.
+              </p>
+              @if (
+                !dispatch.readiness.windowStart ||
+                !dispatch.readiness.windowEnd
+              ) {
+                <p class="fulfillment-hint">
+                  Plan the delivery window before assigning a driver.
+                </p>
+              }
+              @if (dispatchStore.canRead() && dispatchStore.canAssign()) {
+                @if (!dispatchStore.canReadAssignees()) {
+                  <p class="fulfillment-hint">
+                    Your current permissions do not include the driver list.
+                  </p>
+                } @else if (dispatch.assignees.length > 0) {
+                  <fieldset class="dispatch-roster" [disabled]="dispatchStore.isCommandLocked(dispatch.command)">
+                    <legend>Eligible drivers</legend>
+                    @for (assignee of dispatch.assignees; track assignee.id) {
+                      <label class="dispatch-driver-card">
+                        <input type="radio" name="dispatchDriver" [value]="assignee.id"
+                          [checked]="dispatchDraft.selectedDriverMembershipId === assignee.id"
+                          (change)="dispatchStore.setDispatchAssignee(assignee.id)" />
+                        <span>{{ assignee.displayName }}</span>
+                      </label>
+                    }
+                  </fieldset>
+                  <nexa-button
+                    type="button"
+                    variant="secondary"
+                    [disabled]="!dispatchStore.canAssignDriver(dispatch)"
+                    [loading]="dispatch.command.status === 'submitting'"
+                    (click)="assignDriver()"
+                    >Assign driver</nexa-button
+                  >
+                } @else {
+                  <p class="fulfillment-hint">
+                    No drivers are available for assignment in this workspace.
+                  </p>
+                }
+              } @else {
+                <p class="fulfillment-hint">
+                  Assignment requires the current dispatch.read and
+                  dispatch.assign permissions.
+                </p>
+              }
+            }
+          </section>
+
+          @if (dispatch.allocation.lines.length > 0) {
+            <section
+              class="dispatch-step dispatch-workspace__cargo"
+              aria-label="Allocated physical lines for dispatch"
+            >
+              <h4><i class="pi pi-box" aria-hidden="true"></i> Allocated stock</h4>
+              <ul class="fulfillment-allocation-lines">
+                @for (
+                  line of dispatch.allocation.lines;
+                  track line.physicalAllocationLineId
+                ) {
+                  <li>
+                    <div class="fulfillment-allocation-lines__header">
+                      <strong>{{ line.catalogItemId }}</strong>
+                      <span>{{ line.quantity }} {{ line.unit }} allocated</span>
+                    </div>
+                    <dl class="dispatch-line-facts">
+                      <div><dt>Remaining</dt><dd>{{ line.remainingQuantity }} {{ line.unit }}</dd></div>
+                      <div><dt>Consumed</dt><dd>{{ line.consumedQuantity }} {{ line.unit }}</dd></div>
+                    </dl>
+                    <details class="nexa-references">
+                      <summary>Lot and warehouse references</summary>
+                      <small>Lot: {{ line.lotId || "Not assigned" }} · Warehouse: {{ line.warehouseId }}</small>
+                    </details>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+          <section class="dispatch-step" aria-labelledby="outgoing-check-title">
+            <h4 id="outgoing-check-title" tabindex="-1"><i class="pi pi-check-circle" aria-hidden="true"></i> Outgoing goods check</h4>
+            @if (checkRecorded) {
+              <p>Goods matched the allocated quantities and lots.</p>
+            } @else if (dispatch.outgoingCheck?.openDiscrepancy) {
+              <p class="fulfillment-message--error">Warehouse is resolving a discrepancy.</p>
+            } @else if (dispatch.outgoingCheck) {
+              <p>Ask Warehouse to confirm the goods again before handoff.</p>
+            } @else {
+              <p>Waiting for Warehouse to check the goods.</p>
+            }
+          </section>
+
+          <section class="dispatch-step" aria-labelledby="handoff-title">
+            <h4 id="handoff-title" tabindex="-1"><i class="pi pi-truck" aria-hidden="true"></i> Dispatch handoff</h4>
+            @if (handedOver) {
+              <p class="fulfillment-hint">
+                {{
+                  dispatch.fulfillment.status === "COMPLETED"
+                    ? "Handoff and delivery are completed."
+                    : "Handed to the driver. Follow the delivery in Operations Mobile."
+                }}
+              </p>
+            } @else if (dispatchStore.canDispatch(dispatch)) {
+              <nexa-button
+                type="button"
+                variant="primary"
+                [disabled]="!dispatchStore.canDispatch(dispatch)"
+                [loading]="dispatch.command.status === 'submitting'"
+                (click)="dispatchFulfillment()"
+                >Record dispatch handoff</nexa-button
+              >
+            } @else {
+              <p class="fulfillment-hint">
+                Finish planning, assign a driver, and confirm the goods before recording handoff.
+              </p>
+            }
+          </section>
+
+          @if (dispatch.continuations.length) {
+            <section class="dispatch-step dispatch-workspace__proof" aria-labelledby="continuation-title">
+              <h4 id="continuation-title"><i class="pi pi-directions" aria-hidden="true"></i> Continuation deliveries</h4>
+              @for (continuation of dispatch.continuations; track continuation.id) {
+                <div class="dispatch-continuation">
+                  <div class="dispatch-continuation__status">
+                    <strong>Delivery {{ $index + 2 }}</strong>
+                    <nexa-status-chip [tone]="statusTone(continuation.deliveryStatus ?? continuation.status)">
+                      {{ continuation.status === "OPEN" ? "Awaiting dispatch" : ((continuation.deliveryStatus ?? continuation.status).replaceAll("_", " ") | titlecase) }}
+                    </nexa-status-chip>
+                  </div>
+                  <dl class="dispatch-line-facts">
+                    @for (line of continuation.lines; track line.fulfillmentLineId) {
+                      <div>
+                        <dt>{{ continuationLineLabel(dispatch, line.fulfillmentLineId) }}</dt>
+                        <dd>{{ line.quantity }} {{ line.unit }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  @if (continuation.scheduledAt; as scheduledAt) {
+                    <p class="fulfillment-hint">Scheduled for {{ scheduledAt | date:"medium" }}</p>
+                  }
+                  @if (continuation.status === "OPEN" && dispatchStore.canAssign() && dispatchStore.canSchedule()) {
+                    @if (dispatch.assignees.length) {
+                      <fieldset class="dispatch-roster" [disabled]="dispatchStore.dispatchingContinuation()">
+                        <legend>Driver for the remaining items</legend>
+                        @for (assignee of dispatch.assignees; track assignee.id) {
+                          <label class="dispatch-driver-card">
+                            <input type="radio" [name]="'continuationDriver-' + continuation.id" [value]="assignee.id"
+                              [checked]="dispatchDraft.selectedDriverMembershipId === assignee.id"
+                              (change)="dispatchStore.setDispatchAssignee(assignee.id)" />
+                            <span>{{ assignee.displayName }}</span>
+                          </label>
+                        }
+                      </fieldset>
+                      <label>
+                        Scheduled date and time
+                        <input type="datetime-local" [value]="dispatchStore.continuationDate()"
+                          [disabled]="dispatchStore.dispatchingContinuation()"
+                          (input)="dispatchStore.continuationDate.set($any($event.target).value)" />
+                      </label>
+                      <nexa-button type="button" variant="primary"
+                        [disabled]="!dispatchStore.canDispatchContinuation(dispatch, continuation)"
+                        [loading]="dispatchStore.dispatchingContinuation()"
+                        (click)="dispatchStore.dispatchContinuation(continuation.id)"
+                      >Dispatch remaining items</nexa-button>
+                    } @else {
+                      <p class="fulfillment-hint">An eligible driver is needed to dispatch the remaining items.</p>
+                    }
+                  }
+                  @if (dispatchStore.canStartContinuationTransit(dispatch, continuation)) {
+                    <nexa-button type="button" variant="primary"
+                      (click)="dispatchStore.startContinuationTransit(continuation.id)"
+                    >Start continuation route</nexa-button>
+                  }
+                </div>
+              }
+              @if (dispatchStore.continuationError(); as message) {
+                <p class="fulfillment-message fulfillment-message--error" role="alert">{{ message }}</p>
+              }
+            </section>
+          }
+
+          <section class="dispatch-step dispatch-workspace__proof" aria-labelledby="pod-title">
+            <h4 id="pod-title" tabindex="-1"><i class="pi pi-file" aria-hidden="true"></i> Proof of delivery</h4>
+            @if (!dispatch.readiness.deliveryId) {
+              <p class="fulfillment-hint">
+                No Delivery has been created for this fulfillment yet.
+              </p>
+            } @else if (!dispatch.delivery) {
+              <p class="fulfillment-hint" role="status">
+                Loading the current Delivery state…
+              </p>
+            } @else {
+              <nexa-status-chip [tone]="statusTone(dispatch.delivery.status)">
+                {{ dispatch.delivery.status.replaceAll('_', ' ') | titlecase }}
+              </nexa-status-chip>
+              @if (isPartialDelivery(dispatch.delivery.status) && dispatch.fulfillment.status !== "COMPLETED") {
+                <p class="fulfillment-message fulfillment-message--warning" role="status">
+                  Partial delivery recorded: this order is not completed. Remaining items await follow-up by Driver or Dispatch.
+                </p>
+              }
+              <details class="nexa-references">
+                <summary>Delivery reference</summary>
+                <dl class="fulfillment-order-facts">
+                  <div><dt>Delivery ID</dt><dd>{{ dispatch.delivery.id }}</dd></div>
+                  <div><dt>Version</dt><dd>{{ dispatch.delivery.version }}</dd></div>
+                </dl>
+              </details>
+              @if (!dispatch.deliveryEtag) {
+                <p class="fulfillment-hint" role="alert">
+                  The API did not return the current Delivery version. Reload before sealing.
+                </p>
+              }
+              <dl class="dispatch-line-facts">
+                @if (dispatch.delivery.dispatchedAt; as dispatchedAt) {
+                  <div><dt>Dispatched</dt><dd>{{ dispatchedAt | date:'medium' }}</dd></div>
+                }
+                @if (dispatch.delivery.deliveredAt; as deliveredAt) {
+                  <div><dt>Delivered</dt><dd>{{ deliveredAt | date:'medium' }}</dd></div>
+                }
+              </dl>
+              @if (dispatch.pod) {
+                <p>
+                  POD {{ dispatch.pod.status }}
+                  @if (dispatch.pod.receiverName) {
+                    · received by {{ dispatch.pod.receiverName }}
+                  } @else if (dispatch.pod.status === "SEALED") {
+                    · confirmed by buyer
+                  }
+                  @if (dispatch.pod.capturedAt) {
+                    · captured {{ dispatch.pod.capturedAt | date:"medium" }}
+                  }
+                  @if (dispatch.pod.sealedAt) {
+                    · sealed {{ dispatch.pod.sealedAt | date:"medium" }}
+                  }
+                </p>
+                @if (dispatch.pod.status === "SEALED") {
+                  <p class="fulfillment-hint" role="status">
+                    Proof of delivery is sealed. The document may take a moment to appear.
+                  </p>
+                } @else if (dispatch.pod.status === "CAPTURED") {
+                  @if (dispatchStore.canSealPod(dispatch)) {
+                    <nexa-button
+                      type="button"
+                      variant="primary"
+                      [disabled]="!dispatchStore.canSealPod(dispatch)"
+                      [loading]="dispatch.podCommand.status === 'submitting'"
+                      (click)="sealDeliveryPod()"
+                      >Seal proof of delivery</nexa-button
+                    >
+                  } @else {
+                    <p class="fulfillment-hint">
+                      Sealing requires the current dispatch.read and dispatch.complete permissions,
+                      a DELIVERED Delivery, and this current CAPTURED POD.
+                    </p>
+                  }
+                }
+              } @else {
+                <p class="fulfillment-hint">
+                  No captured POD is available for this Delivery yet.
+                </p>
+              }
+              @if (dispatch.podCommand.status === "preparing") {
+                <p class="fulfillment-hint" role="status">
+                  Preparing a scoped retry key for POD sealing…
+                </p>
+              } @else if (dispatch.podCommand.status === "submitting") {
+                <p class="fulfillment-hint" role="status">
+                  Sending the seal command with the current Delivery version…
+                </p>
+              } @else if (dispatch.podCommand.status === "success") {
+                <p class="fulfillment-message fulfillment-message--success" role="status">
+                  {{ dispatch.podCommand.message }}
+                </p>
+              } @else if (dispatch.podCommand.status === "error") {
+                <div
+                  class="fulfillment-message"
+                  [class.fulfillment-message--warning]="dispatch.podCommand.staleConflict"
+                  [class.fulfillment-message--error]="!dispatch.podCommand.staleConflict"
+                  role="alert"
+                >
+                  <p>{{ dispatch.podCommand.message }}</p>
+                  <div class="fulfillment-message__actions">
+                    @if (dispatch.podCommand.key && dispatch.podCommand.storageKey) {
+                      <nexa-button
+                        type="button"
+                        variant="quiet"
+                        size="compact"
+                        (click)="retryPodSealCommand()"
+                        >Retry the same seal command</nexa-button
+                      >
+                    }
+                    <nexa-button
+                      type="button"
+                      variant="quiet"
+                      size="compact"
+                      (click)="reloadDispatchInspection()"
+                      >Reload current Delivery and POD</nexa-button
+                    >
+                  </div>
+                </div>
+              }
+            }
+          </section>
+
+          @if (dispatch.delivery; as delivery) {
+            <section class="dispatch-step" aria-labelledby="delivery-attempts-title">
+              <h4 id="delivery-attempts-title"><i class="pi pi-history" aria-hidden="true"></i> Delivery attempts</h4>
+              @if (delivery.attempts.length) {
+                <ul class="dispatch-attempts" role="list">
+                  @for (attempt of delivery.attempts; track attempt.id) {
+                    @let result = attempt.outcome ?? attempt.status;
+                    <li>
+                      <div class="dispatch-attempts__heading">
+                        <strong>Attempt {{ attempt.attemptNumber }}</strong>
+                        <nexa-status-chip [tone]="statusTone(result)">
+                          {{ result.replaceAll('_', ' ') | titlecase }}
+                        </nexa-status-chip>
+                      </div>
+                      @if (attempt.attemptedAt; as attemptedAt) {
+                        <time [attr.datetime]="attemptedAt">{{ attemptedAt | date:"medium" }}</time>
+                      }
+                      @if (attempt.failureReason) {
+                        <p><strong>Failure reason</strong><br />{{ attempt.failureReason }}</p>
+                      }
+                      @if (attempt.notes) {
+                        <p>{{ attempt.notes }}</p>
+                      }
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="fulfillment-hint">No delivery attempt outcomes have been recorded.</p>
+              }
+            </section>
+            @if (dispatch.driverIncidents; as incidents) {
+              <section class="dispatch-step" aria-labelledby="driver-incidents-title">
+                <h4 id="driver-incidents-title"><i class="pi pi-flag" aria-hidden="true"></i> Driver incidents</h4>
+                @switch (incidents.status) {
+                  @case ("loading") {
+                    <p class="fulfillment-hint" role="status">Loading Driver incidents…</p>
+                  }
+                  @case ("error") {
+                    <div class="fulfillment-message fulfillment-message--error" role="alert">
+                      <p>{{ incidents.message }}</p>
+                      @if (incidents.retryable) {
+                        <nexa-button type="button" variant="quiet" size="compact"
+                          (click)="dispatchStore.reloadDriverIncidents()">Retry Driver incidents</nexa-button>
+                      }
+                    </div>
+                  }
+                  @case ("ready") {
+                    @if (incidents.items.length) {
+                      <ul class="dispatch-attempts" role="list">
+                        @for (incident of incidents.items; track incident.id) {
+                          <li>
+                            <div class="dispatch-attempts__heading">
+                              <strong>{{ incident.type.replaceAll('_', ' ') | titlecase }}</strong>
+                              <nexa-status-chip [tone]="incident.severity === 'WARNING' ? 'warning' : 'danger'">
+                                {{ incident.severity | titlecase }}
+                              </nexa-status-chip>
+                            </div>
+                            <time [attr.datetime]="incident.recordedAt">{{ incident.recordedAt | date:"medium" }}</time>
+                          </li>
+                        }
+                      </ul>
+                    } @else {
+                      <p class="fulfillment-hint">No Driver incidents have been recorded for this delivery.</p>
+                    }
+                  }
+                }
+              </section>
+            }
+          }
+          </div>
+          <details class="nexa-references">
+            <summary>Shipment references</summary>
+            <dl class="fulfillment-order-facts">
+              <div><dt>Fulfillment</dt><dd>{{ dispatch.fulfillment.id }} · v{{ dispatch.fulfillment.version }}</dd></div>
+              <div><dt>Allocation</dt><dd>{{ dispatch.allocation.allocationId }} · v{{ dispatch.allocation.version }}</dd></div>
+            </dl>
+          </details>
+        </section>
+      }
+    }
+  </div>
+</section>

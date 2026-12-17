@@ -1,0 +1,80 @@
+<section class="inbox" aria-labelledby="notifications-heading">
+  <header class="inbox-header">
+    <h1 id="notifications-heading">Notifications</h1>
+    <nexa-button
+      variant="secondary"
+      [disabled]="store.state()?.loading || !store.canRead()"
+      (click)="store.load()"
+    >
+      Refresh
+    </nexa-button>
+  </header>
+  @if (store.state(); as current) {
+    <div class="inbox-filters" aria-label="Filter notifications" role="group">
+      <button
+        type="button"
+        [attr.aria-pressed]="!current.unreadOnly"
+        [disabled]="current.loading"
+        (click)="store.load(false)"
+      >
+        All
+      </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="current.unreadOnly"
+        [disabled]="current.loading"
+        (click)="store.load(true)"
+      >
+        Unread
+      </button>
+    </div>
+    @if (current.loading) {
+      <p role="status">Loading notifications…</p>
+    }
+    @if (current.error; as error) {
+      <p class="inbox-error" role="alert">{{ error }}</p>
+    }
+    @if (current.page; as page) {
+      @if (page.items.length > 0) {
+        <ul class="notifications" aria-label="Notifications">
+          @for (item of page.items; track item.id) {
+            <li class="notification">
+              <div>
+                <h2>{{ item.title }}</h2>
+                <p>{{ item.message }}</p>
+                @if (item.category === "BUYER_SALES_MESSAGE" && canOpenMessages()) {
+                  <a routerLink="/messages">Open conversation with Sales</a>
+                }
+                <time [attr.datetime]="item.createdAt">{{
+                  item.createdAt | date: "medium"
+                }}</time>
+              </div>
+              @if (item.readAt === null) {
+                <nexa-button
+                  variant="quiet"
+                  [disabled]="current.loading"
+                  [ariaLabel]="'Mark as read: ' + item.title"
+                  (click)="store.markRead(item.id)"
+                >
+                  Mark as read
+                </nexa-button>
+              } @else {
+                <span class="notification-date">Read</span>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p>
+          {{
+            current.unreadOnly
+              ? "No unread notifications."
+              : "You have no notifications yet."
+          }}
+        </p>
+      }
+    }
+  } @else if (!store.canRead()) {
+    <p>Notifications are unavailable in your current session.</p>
+  }
+</section>

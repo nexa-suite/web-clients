@@ -1,0 +1,97 @@
+<div class="portal-shell">
+  <a class="skip-link" href="#main-content" (click)="skipToMainContent($event)"
+    >Skip to main content</a
+  >
+  <header class="portal-topbar">
+    <a class="portal-brand" routerLink="/home" aria-label="Buyer home">
+      <nexa-logo alt="Nexa" />
+      <span>Buyer<small>{{ organizationName() || "Purchasing workspace" }}</small></span>
+    </a>
+    @if (navigation().length) {
+      <nav class="buyer-navigation" aria-label="Buyer navigation">
+        @for (item of navigation(); track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+            <i class="pi" [class]="item.icon" aria-hidden="true"></i><span>{{ item.label }}</span>
+          </a>
+        }
+      </nav>
+    }
+    <div class="account-actions">
+      @if (selection.canDraft() && selection.productCount() > 0) {
+        <a class="notification-link selection-link" routerLink="/requests/new"
+          [attr.aria-label]="'Review selection, ' + selection.productCount() + (selection.productCount() === 1 ? ' product' : ' products')" title="Review selection">
+          <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+          <span class="unread-badge" aria-hidden="true">{{ selection.productCount() }}</span>
+        </a>
+      }
+      @if (notifications.canRead()) {
+        @let unreadCount = notifications.unreadCount();
+        <a class="notification-link" routerLink="/notifications"
+          routerLinkActive="notification-link--active" ariaCurrentWhenActive="page"
+          [attr.aria-label]="unreadCount === null ? 'Notifications' : 'Notifications, ' + unreadCount + ' unread'">
+          <i class="pi pi-bell" aria-hidden="true"></i>
+          @if (unreadCount !== null && unreadCount > 0) {
+            <span class="unread-badge" aria-hidden="true">{{ unreadCount > 99 ? "99+" : unreadCount }}</span>
+          }
+        </a>
+      }
+      <a class="account-name workspace-switch" routerLink="/workspaces" aria-label="Switch workspace" title="Switch workspace">
+        @if (organizationLogo(); as image) {
+          <img [src]="image" class="workspace-logo" alt="" width="28" height="28">
+        } @else {
+          <i class="pi pi-building" aria-hidden="true"></i>
+        }
+      </a>
+      <a class="account-name" routerLink="/profile" routerLinkActive="account-name--active"
+        ariaCurrentWhenActive="page" aria-label="My profile">
+        <b class="account-avatar" aria-hidden="true">{{ initials() }}</b>
+        <span class="account-label">{{ accountName() }}<small>My profile</small></span>
+      </a>
+    </div>
+  </header>
+  @if (navigation().length) {
+    <nav class="buyer-dock" aria-label="Navegación de Buyer">
+      <a routerLink="/home" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
+        <i class="pi pi-home" aria-hidden="true"></i><span>Inicio</span>
+      </a>
+      @for (item of primaryNavigation(); track item.path) {
+        <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <i class="pi" [class]="item.icon" aria-hidden="true"></i><span>{{ item.mobileLabel }}</span>
+        </a>
+      }
+      @if (moreNavigation().length) {
+        <button #moreTrigger type="button" aria-haspopup="dialog" aria-controls="buyer-more"
+          [attr.aria-expanded]="moreOpen()"
+          [attr.aria-current]="activeMore() && !moreOpen() ? 'page' : null"
+          [class.active]="moreOpen() || activeMore()"
+          (click)="openMore()">
+          <i class="pi pi-th-large" aria-hidden="true"></i><span>Más</span>
+        </button>
+      }
+    </nav>
+  }
+  <dialog #moreDialog id="buyer-more" class="buyer-more" aria-labelledby="buyer-more-title"
+    (cancel)="cancelMore($event)" (keydown.escape)="cancelMore($event)"
+    (close)="moreOpen.set(false)" (click)="closeOnBackdrop($event)">
+    <div class="buyer-more__panel">
+      <header class="buyer-more__header">
+        <h2 id="buyer-more-title">Más opciones</h2>
+        <button type="button" aria-label="Cerrar opciones" (click)="closeMore()" autofocus>
+          <i class="pi pi-times" aria-hidden="true"></i>
+        </button>
+      </header>
+      <nav aria-label="Más destinos de Buyer">
+        @for (item of moreNavigation(); track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMore(false)">
+            <i class="pi buyer-more__icon" [class]="item.icon" aria-hidden="true"></i>
+            <span>{{ item.mobileLabel }}</span>
+            <i class="pi pi-chevron-right buyer-more__chevron" aria-hidden="true"></i>
+          </a>
+        }
+      </nav>
+    </div>
+  </dialog>
+  <main #mainContent class="portal-content" id="main-content" tabindex="-1">
+    <router-outlet />
+  </main>
+</div>

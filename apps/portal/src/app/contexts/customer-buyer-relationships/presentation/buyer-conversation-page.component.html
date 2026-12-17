@@ -1,0 +1,170 @@
+<section class="conversation" aria-labelledby="conversation-title">
+  <nexa-surface class="conversation-frame">
+    <header class="conversation-hero">
+      <div class="conversation-hero__copy">
+        <span class="conversation-hero__eyebrow">Sales desk</span>
+        <h1 id="conversation-title">Messages with Sales</h1>
+        <p class="conversation-hero__subtitle">Direct thread with your assigned account team.</p>
+      </div>
+      @if (canRead()) {
+        <div class="conversation-hero__actions">
+          <nexa-button variant="secondary" size="compact" [disabled]="loading()" (click)="load()">
+            {{ hasMore() ? "Load more messages" : "Refresh messages" }}
+          </nexa-button>
+          <nexa-status-chip [tone]="threadStatusTone()" emphasis="subtle">
+            {{ threadStatusLabel() }}
+          </nexa-status-chip>
+        </div>
+      }
+    </header>
+
+    @if (!canRead()) {
+      <div class="conversation-unavailable">
+        <p role="status">Messages are unavailable for the current session.</p>
+      </div>
+    } @else {
+      <div class="conversation-thread">
+        <div
+          #messageViewport
+          class="message-viewport"
+          (scroll)="onViewportScroll()"
+        >
+          @if (loading() && !loaded() && messages().length === 0) {
+            <div class="thread-skeleton" role="status" aria-label="Loading messages…">
+              <p class="thread-skeleton__label">Loading messages…</p>
+              <div class="thread-skeleton__row">
+                <nexa-loading-skeleton width="30%" height="0.85rem" />
+                <nexa-loading-skeleton width="82%" height="3.25rem" />
+              </div>
+              <div class="thread-skeleton__row thread-skeleton__row--end">
+                <nexa-loading-skeleton width="26%" height="0.85rem" />
+                <nexa-loading-skeleton width="74%" height="2.75rem" />
+              </div>
+              <div class="thread-skeleton__row">
+                <nexa-loading-skeleton width="34%" height="0.85rem" />
+                <nexa-loading-skeleton width="68%" height="2.75rem" />
+              </div>
+            </div>
+          } @else if (messages().length > 0) {
+            <ol class="messages" aria-label="Conversation history">
+              @for (message of messages(); track message.id) {
+                <li
+                  class="message-row"
+                  [class.message-row--buyer]="message.senderKind !== 'SALES'"
+                  [class.message-row--sales]="message.senderKind === 'SALES'"
+                >
+                  <article class="message-bubble">
+                    <div class="message-bubble__meta">
+                      <strong>{{ message.senderKind === "SALES" ? "Sales" : "You" }}</strong>
+                      <time [attr.datetime]="message.createdAt">{{ message.createdAt | date: "medium" }}</time>
+                    </div>
+                    <p>{{ message.body }}</p>
+                  </article>
+                </li>
+              }
+            </ol>
+          } @else if (loaded() && !readError()) {
+            <div class="thread-empty" role="status">
+              <p class="thread-empty__title">There are no messages yet.</p>
+              <p class="thread-empty__hint">Choose a quick starter below or write a note to start a thread with Sales.</p>
+            </div>
+          }
+        </div>
+
+        @if (readError(); as error) {
+          <div class="thread-alert" role="alert">
+            <div class="thread-alert__copy">
+              <nexa-status-chip tone="danger" emphasis="subtle">Sync interrupted</nexa-status-chip>
+              <p>{{ error }}</p>
+            </div>
+            <nexa-button variant="secondary" size="compact" [disabled]="loading()" (click)="load()">
+              Try again
+            </nexa-button>
+          </div>
+        }
+      </div>
+
+      @if (unreadIncomingCount() > 0 || canWrite()) {
+        <div class="composer-dock">
+          @if (unreadIncomingCount() > 0) {
+            <div class="jump-latest-bar">
+              <nexa-button type="button" variant="secondary" size="compact" (click)="jumpToLatest()">
+                Jump to latest message ({{ unreadIncomingCount() }} new)
+              </nexa-button>
+            </div>
+          }
+
+          @if (canWrite()) {
+            <form class="composer-card" (submit)="send($event)">
+              <div class="composer-header">
+                <label class="composer-label" for="sales-message">Message to Sales</label>
+                @if (composerStatus(); as status) {
+                  <div class="composer-meta">
+                    <nexa-status-chip [tone]="status.tone" emphasis="subtle">
+                      {{ status.label }}
+                    </nexa-status-chip>
+                  </div>
+                }
+              </div>
+
+              @if (!retryPending()) {
+                <div class="quick-prompts" role="group" aria-label="Quick message starters">
+                  @for (prompt of quickPrompts; track prompt) {
+                    <button
+                      type="button"
+                      class="quick-prompt-chip"
+                      [disabled]="sending() || !!draft().trim()"
+                      (click)="applyQuickPrompt(prompt)"
+                    >
+                      {{ prompt }}
+                    </button>
+                  }
+                </div>
+              }
+
+              <div class="composer-box" [class.composer-box--readonly]="retryPending()">
+                <textarea
+                  id="sales-message"
+                  name="message"
+                  rows="3"
+                  [maxLength]="maxBodyLength"
+                  placeholder="Write a message to Sales…"
+                  [value]="draft()"
+                  [readOnly]="retryPending()"
+                  (input)="onDraftInput($any($event.target).value)"
+                ></textarea>
+                <div class="composer-box__toolbar">
+                  <span class="composer-count">{{ draft().length }} / {{ maxBodyLength }}</span>
+                  <div class="composer-buttons">
+                    @if (retryPending()) {
+                      <nexa-button
+                        type="button"
+                        variant="secondary"
+                        size="compact"
+                        [disabled]="sending()"
+                        (click)="editPendingDraft()"
+                      >
+                        Edit draft
+                      </nexa-button>
+                    }
+                    <nexa-button type="submit" size="compact" [loading]="sending()" [disabled]="!draft().trim()">
+                      {{ retryPending() ? "Retry send" : "Send message" }}
+                    </nexa-button>
+                  </div>
+                </div>
+              </div>
+
+              @if (sendError(); as error) {
+                <p class="composer-alert" role="alert">{{ error }}</p>
+              }
+
+              <p class="composer-hint">
+                Responses from Sales appear automatically every 15s. Failed sends keep your confirmation key.
+              </p>
+            </form>
+          }
+        </div>
+      }
+    }
+  </nexa-surface>
+</section>

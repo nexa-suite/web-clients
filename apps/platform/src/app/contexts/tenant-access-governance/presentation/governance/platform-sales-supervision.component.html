@@ -1,0 +1,60 @@
+<section class="team-page" aria-labelledby="team-title" [attr.aria-busy]="working()">
+  <header class="team-header">
+    <div>
+      <h1 id="team-title">Equipo comercial</h1>
+      <p>Asigna los vendedores del espacio a sus responsables de operaciones.</p>
+    </div>
+    <nexa-button variant="secondary" [disabled]="working()" (click)="refresh()">
+      <i class="pi pi-refresh" aria-hidden="true"></i> Actualizar
+    </nexa-button>
+  </header>
+
+  @if (error()) { <p role="alert" class="team-error">{{ error() }}</p> }
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (working()) { <p role="status">Consultando asignaciones…</p> }
+  @if (ready()) {
+    @if (!supervisors().length) {
+      <p>El equipo necesita un responsable de operaciones activo para hacer nuevas asignaciones.</p>
+    }
+    <div class="team-grid">
+      @for (seller of sellers(); track seller.id) {
+        <nexa-surface>
+          <article class="seller-card">
+            <header>
+              <div>
+                <h2>{{ seller.name }}</h2>
+                <p>{{ seller.active ? 'Ventas' : 'Vendedor inactivo' }}</p>
+              </div>
+              <nexa-status-chip [tone]="seller.assignment?.active ? 'success' : 'neutral'">
+                {{ seller.assignment?.active ? 'Asignado' : seller.assignment ? 'Requiere revisión' : 'Sin asignar' }}
+              </nexa-status-chip>
+            </header>
+            @let chosen = draft().get(seller.id);
+            @let current = seller.assignment?.bomMembershipId ?? '';
+            <label>Responsable de {{ seller.name }}
+              <select (change)="change(seller.id, $event)">
+                <option value="" [selected]="chosen === '' || (chosen === undefined && !current)">Sin responsable</option>
+                @if (current && !seller.assignment?.active) {
+                  <option value="previous" [selected]="chosen === undefined" disabled>Asignación anterior</option>
+                }
+                @for (supervisor of supervisors(); track supervisor.id) {
+                  @if (seller.active && supervisor.id !== seller.id) {
+                    <option [value]="supervisor.id"
+                      [selected]="chosen === supervisor.id || (chosen === undefined && seller.assignment?.active && current === supervisor.id)">
+                      {{ supervisor.displayName }}
+                    </option>
+                  }
+                }
+              </select>
+            </label>
+            <nexa-button size="compact" [disabled]="chosen === undefined || (!chosen && !current) || (seller.assignment?.active === true && chosen === current)" (click)="save(seller.id)">
+              {{ chosen === '' && current ? 'Retirar asignación' : 'Guardar asignación' }}
+            </nexa-button>
+          </article>
+        </nexa-surface>
+      } @empty {
+        <p>Aún no hay vendedores en este espacio.</p>
+      }
+    </div>
+  }
+</section>

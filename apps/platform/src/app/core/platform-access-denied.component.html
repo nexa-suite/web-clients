@@ -1,0 +1,50 @@
+<section
+  class="access-denied-page"
+  aria-labelledby="access-denied-title"
+  data-testid="platform-access-denied"
+>
+  <nexa-surface class="access-denied-card">
+    <div class="access-denied-card__header">
+      <span class="access-denied-card__icon" aria-hidden="true">
+        <i class="pi pi-ban"></i>
+      </span>
+      <nexa-status-chip tone="warning" emphasis="standard">
+        Access restricted
+      </nexa-status-chip>
+    </div>
+
+    <div class="access-denied-card__copy">
+      <h1 id="access-denied-title">Access unavailable for this context</h1>
+      <p>
+        Your active Platform membership does not include permission to open this
+        area. Server authorization remains authoritative for every workspace
+        action.
+      </p>
+      @if (activeContextSummary(); as contextSummary) {
+        <p class="access-denied-card__context">
+          <strong>Active context:</strong> {{ contextSummary }}
+        </p>
+      }
+      <p class="access-denied-card__guidance">
+        Return to your active business context to use your authorized workspace
+        areas or switch to another eligible context.
+      </p>
+    </div>
+
+    @if (signOutError(); as message) {
+      <p class="access-denied-card__error" role="alert">{{ message }}</p>
+    }
+
+    <div class="access-denied-card__actions">
+      <nexa-button routerLink="/">Return to active context</nexa-button>
+      <nexa-button
+        variant="secondary"
+        [loading]="signingOut()"
+        [disabled]="signingOut()"
+        (click)="switchAccount()"
+      >
+        Sign out and switch account
+      </nexa-button>
+    </div>
+  </nexa-surface>
+</section>

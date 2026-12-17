@@ -1,0 +1,337 @@
+<section class="conversation" aria-labelledby="account-messages-heading">
+  <nexa-surface class="conversation-surface">
+    <header class="conversation-heading">
+      <div class="conversation-title-group">
+        <span class="conversation-eyebrow">Canal comercial</span>
+        <h3 id="account-messages-heading">Conversación con Buyer</h3>
+      </div>
+
+      <div class="conversation-header-actions">
+        <div class="conversation-context-chips">
+          @if (!canSend()) {
+            <nexa-status-chip tone="neutral" emphasis="subtle">
+              Vista de solo lectura
+            </nexa-status-chip>
+          } @else if (activeRecipient(); as selectedBuyer) {
+            <nexa-status-chip tone="info" emphasis="subtle">
+              Para: {{ selectedBuyer.label }}
+            </nexa-status-chip>
+          } @else if (recipientsLoading()) {
+            <nexa-status-chip tone="neutral" emphasis="subtle">
+              Cargando compradores…
+            </nexa-status-chip>
+          } @else if (recipients().length > 0) {
+            <nexa-status-chip tone="neutral" emphasis="subtle">
+              {{ recipients().length }}
+              {{
+                recipients().length === 1
+                  ? "comprador activo"
+                  : "compradores activos"
+              }}
+            </nexa-status-chip>
+          } @else {
+            <nexa-status-chip tone="neutral" emphasis="subtle">
+              Sin compradores activos
+            </nexa-status-chip>
+          }
+
+          @if (canSend() && sendState() !== "idle") {
+            @switch (sendState()) {
+              @case ("sending") {
+                <nexa-status-chip tone="info" emphasis="subtle">
+                  Enviando…
+                </nexa-status-chip>
+              }
+              @case ("sent") {
+                <nexa-status-chip tone="success" emphasis="subtle">
+                  Último mensaje confirmado
+                </nexa-status-chip>
+              }
+              @case ("unconfirmed") {
+                <nexa-status-chip tone="warning" emphasis="subtle">
+                  Envío pendiente de confirmación
+                </nexa-status-chip>
+              }
+              @case ("rejected") {
+                <nexa-status-chip tone="danger" emphasis="subtle">
+                  Mensaje rechazado
+                </nexa-status-chip>
+              }
+            }
+          }
+        </div>
+
+        <nexa-button
+          size="compact"
+          variant="secondary"
+          [disabled]="loading()"
+          (click)="refresh()"
+        >
+          {{ hasMore() ? "Cargar más mensajes" : "Actualizar" }}
+        </nexa-button>
+      </div>
+    </header>
+
+    <div class="conversation-body">
+      @if (loading() && messages().length === 0 && !loadError()) {
+        <div
+          class="conversation-skeleton"
+          role="status"
+          aria-label="Cargando mensajes…"
+        >
+          @for (row of [1, 2, 3]; track row) {
+            <div
+              class="conversation-skeleton__card"
+              [class.conversation-skeleton__card--end]="row === 2"
+            >
+              <div class="conversation-skeleton__meta">
+                <nexa-loading-skeleton
+                  width="7rem"
+                  height="0.875rem"
+                  shape="rounded"
+                />
+                <nexa-loading-skeleton
+                  width="5rem"
+                  height="0.75rem"
+                  shape="rounded"
+                />
+              </div>
+              <nexa-loading-skeleton
+                width="82%"
+                height="2.75rem"
+                shape="rounded"
+              />
+            </div>
+          }
+        </div>
+      } @else if (loaded() && messages().length === 0 && !loadError()) {
+        <div class="conversation-empty" role="status">
+          <p class="conversation-empty__title">
+            No hay mensajes para este cliente.
+          </p>
+          <p class="conversation-empty__hint">
+            Cuando el comprador escriba o envíes un mensaje, la conversación
+            aparecerá aquí.
+          </p>
+        </div>
+      }
+
+      @if (messages().length > 0) {
+        <div class="message-viewport-wrap">
+          <ol
+            #messageViewport
+            class="message-list"
+            aria-label="Historial de conversación"
+            (scroll)="onViewportScroll()"
+          >
+            @for (message of messages(); track message.id) {
+              <li
+                class="message-row"
+                [class.message-row--buyer]="message.senderKind === 'BUYER'"
+                [class.message-row--sales]="message.senderKind === 'SALES'"
+              >
+                <article class="message-bubble">
+                  <p class="message-meta">
+                    <span class="message-sender">
+                      <strong>{{
+                        message.senderKind === "BUYER" ? "Buyer" : "Ventas"
+                      }}</strong>
+                      <span class="message-buyer-tag">{{
+                        buyerIdentityLabel(message.buyerMembershipId)
+                      }}</span>
+                    </span>
+                    <time [attr.datetime]="message.createdAt">{{
+                      message.createdAt | date: "short"
+                    }}</time>
+                  </p>
+                  <p class="message-body">{{ message.body }}</p>
+                </article>
+              </li>
+            }
+          </ol>
+
+          @if (unreadIncomingCount() > 0) {
+            <div class="unread-banner" role="status">
+              <span class="unread-banner__label">
+                {{ unreadIncomingCount() }}
+                {{
+                  unreadIncomingCount() === 1
+                    ? "mensaje nuevo del comprador"
+                    : "mensajes nuevos del comprador"
+                }}
+              </span>
+              <nexa-button
+                size="compact"
+                variant="secondary"
+                (click)="jumpToLatest()"
+              >
+                Ir al último mensaje
+              </nexa-button>
+            </div>
+          }
+        </div>
+      }
+
+      @if (loadError()) {
+        <div
+          class="conversation-alert"
+          role="alert"
+          [class.conversation-alert--connection]="
+            loadErrorKind() === 'connection'
+          "
+        >
+          <p class="conversation-alert__text">{{ loadError() }}</p>
+          <nexa-button
+            size="compact"
+            variant="secondary"
+            [disabled]="loading()"
+            (click)="refresh()"
+          >
+            Reintentar
+          </nexa-button>
+        </div>
+      }
+    </div>
+
+    @if (canSend()) {
+      <div class="composer-shell">
+        @if (recipientError()) {
+          <div class="conversation-alert" role="alert">
+            <p class="conversation-alert__text">{{ recipientError() }}</p>
+            <nexa-button
+              size="compact"
+              variant="quiet"
+              [disabled]="recipientsLoading()"
+              (click)="loadRecipients()"
+            >
+              Reintentar
+            </nexa-button>
+          </div>
+        }
+
+        @if (moreRecipients()) {
+          <div class="recipient-pagination">
+            <nexa-button
+              size="compact"
+              variant="quiet"
+              [disabled]="recipientsLoading()"
+              (click)="loadRecipients()"
+            >
+              Cargar más compradores
+            </nexa-button>
+          </div>
+        }
+
+        @if (
+          recipients().length === 0 &&
+          !recipientsLoading() &&
+          !recipientError() &&
+          !moreRecipients() &&
+          !pending()
+        ) {
+          <p class="composer-empty">
+            Este cliente no tiene compradores activos.
+          </p>
+        }
+
+        @if (recipients().length > 0 || pending()) {
+          <form class="message-form" (submit)="send($event)">
+            <div class="form-field">
+              <label for="message-recipient">Destinatario</label>
+              <select
+                id="message-recipient"
+                required
+                [disabled]="pending() !== null"
+                (change)="onRecipientChange($any($event.target).value)"
+              >
+                <option value="" [selected]="!activeRecipient() && !pending()">Selecciona un comprador</option>
+                @for (buyer of recipients(); track buyer.membershipId) {
+                  <option [value]="buyer.membershipId" [selected]="buyer.membershipId === recipient()">{{ buyer.label }}</option>
+                }
+                @if (pending() && !buyerLookup().has(pending()!.recipient)) {
+                  <option [value]="pending()!.recipient" selected>
+                    {{ buyerIdentityLabel(pending()!.recipient) }}
+                  </option>
+                }
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="account-message-body">Mensaje</label>
+
+              @if (pending() === null) {
+                <div
+                  class="quick-prompts"
+                  role="group"
+                  aria-label="Respuestas rápidas"
+                >
+                  @for (prompt of quickPrompts; track prompt) {
+                    <button
+                      type="button"
+                      class="quick-prompt-chip"
+                      [disabled]="sending() || !!body().trim()"
+                      (click)="applyQuickPrompt(prompt)"
+                    >
+                      {{ prompt }}
+                    </button>
+                  }
+                </div>
+              }
+
+              <div
+                class="composer-box"
+                [class.composer-box--readonly]="pending() !== null"
+              >
+                <textarea
+                  id="account-message-body"
+                  rows="3"
+                  required
+                  maxlength="4000"
+                  placeholder="Escribe un mensaje claro para el comprador…"
+                  [value]="body()"
+                  [readOnly]="pending() !== null"
+                  (input)="onBodyInput($any($event.target).value)"
+                ></textarea>
+                <div class="composer-box__toolbar">
+                  <span class="char-counter">{{ body().length }} / 4000</span>
+                  <div class="form-actions">
+                    @if (pending() && !sending()) {
+                      <nexa-button
+                        variant="quiet"
+                        size="compact"
+                        (click)="editAsNewDraft()"
+                      >
+                        Editar como borrador nuevo
+                      </nexa-button>
+                      <nexa-button size="compact" (click)="send()">
+                        Reintentar mismo mensaje
+                      </nexa-button>
+                    } @else {
+                      <nexa-button
+                        type="submit"
+                        size="compact"
+                        [loading]="sending()"
+                        [disabled]="!activeRecipient() || !body().trim()"
+                      >
+                        Enviar mensaje
+                      </nexa-button>
+                    }
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            @if (sendError()) {
+              <p class="form-error" role="alert">{{ sendError() }}</p>
+            }
+
+            <p class="composer-helper">
+              Los mensajes quedan asociados al cliente activo con clave
+              idempotente para evitar duplicados.
+            </p>
+          </form>
+        }
+      </div>
+    }
+  </nexa-surface>
+</section>

@@ -1,0 +1,315 @@
+<section
+  class="catalog-detail"
+  [attr.aria-busy]="busy()"
+  aria-labelledby="product-title"
+>
+  <div class="catalog-detail__toolbar">
+    <a class="catalog-back" routerLink="/catalog" [queryParams]="backQuery">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i> Back to catalog
+    </a>
+  </div>
+
+  @if (busy()) {
+    <h1 id="product-title">Product</h1>
+    <div class="detail-grid">
+      <nexa-loading-skeleton height="23rem" ariaLabel="Loading product" />
+      <nexa-loading-skeleton height="17rem" aria-hidden="true" />
+    </div>
+  } @else if (error()) {
+    <h1 id="product-title">Product</h1>
+    <nexa-surface>
+      <p role="alert">{{ error() }}</p>
+      <nexa-button variant="secondary" (click)="retry()">Try again</nexa-button>
+    </nexa-surface>
+  } @else if (detail(); as product) {
+    <div class="detail-grid">
+      <nexa-surface class="detail-information">
+        <header>
+          @if (product.entry.brandName) {
+            <p class="product-brand">{{ product.entry.brandName }}</p>
+          }
+          <h1 id="product-title">{{ product.entry.name }}</h1>
+          <div class="product-meta">
+            @if (product.entry.categoryName) {
+              <span>{{ product.entry.categoryName }}</span>
+            }
+            <nexa-status-chip
+              [tone]="product.entry.status === 'ACTIVE' ? 'success' : 'neutral'"
+            >
+              {{ statusLabel(product.entry.status) }}
+            </nexa-status-chip>
+          </div>
+        </header>
+
+        @if (product.entry.description) {
+          <p class="product-description">{{ product.entry.description }}</p>
+        }
+
+        <dl class="product-facts">
+          @if (product.kind === "family") {
+            <div>
+              <dt>Product code</dt>
+              <dd>{{ product.entry.code }}</dd>
+            </div>
+            @if (storageLabel(product.entry.storageFamily); as storage) {
+              <div>
+                <dt>Storage</dt>
+                <dd>{{ storage }}</dd>
+              </div>
+            }
+            @if (product.entry.countryOfOrigin) {
+              <div>
+                <dt>Country of origin</dt>
+                <dd>{{ product.entry.countryOfOrigin }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Sellable SKUs</dt>
+              <dd>{{ product.entry.skuCount | number }}</dd>
+            </div>
+          } @else {
+            <div>
+              <dt>Product code</dt>
+              <dd>{{ product.entry.productCode }}</dd>
+            </div>
+            @if (product.entry.presentation) {
+              <div>
+                <dt>Presentation</dt>
+                <dd>{{ product.entry.presentation }}</dd>
+              </div>
+            }
+            @if (product.entry.unitOfMeasure) {
+              <div>
+                <dt>Unit of measure</dt>
+                <dd>{{ product.entry.unitOfMeasure }}</dd>
+              </div>
+            }
+            @if (storageLabel(product.entry.storageTemperature); as storage) {
+              <div>
+                <dt>Storage</dt>
+                <dd>{{ storage }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Buyer visibility</dt>
+              <dd>{{ product.entry.buyerVisible ? "Visible" : "Hidden" }}</dd>
+            </div>
+          }
+        </dl>
+      </nexa-surface>
+
+      <section class="detail-gallery" aria-label="Product photos">
+        <div class="detail-gallery__stage">
+          @if (selectedImage(); as image) {
+            @if (imageSource(image); as source) {
+              <img
+                [src]="source"
+                [alt]="
+                  image.altText ||
+                  product.entry.name + ', photo ' + (selectedIndex() + 1)
+                "
+                decoding="async"
+                (error)="imageFailed(image.id)"
+              />
+            } @else if (unavailableImages().has(image.id)) {
+              <div class="detail-gallery__placeholder">
+                <i class="pi pi-image" aria-hidden="true"></i>
+                <span role="status">Photo unavailable</span>
+                @if (image.requiresAuthorization) {
+                  <nexa-button variant="secondary" (click)="retryPhoto(image)"
+                    >Retry photo</nexa-button
+                  >
+                }
+              </div>
+            } @else {
+              <nexa-loading-skeleton
+                height="10rem"
+                width="80%"
+                ariaLabel="Loading photo"
+              />
+            }
+          } @else if (galleryBusy()) {
+            <nexa-loading-skeleton
+              height="10rem"
+              width="80%"
+              ariaLabel="Loading photos"
+            />
+          } @else {
+            <div class="detail-gallery__placeholder">
+              <i class="pi pi-image" aria-hidden="true"></i>
+              <span>No product photos</span>
+            </div>
+          }
+          @if (gallery().length > 1) {
+            <div class="detail-gallery__arrows">
+              <button
+                type="button"
+                aria-label="Previous photo"
+                (click)="goToPhoto(-1)"
+              >
+                <i class="pi pi-chevron-left" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                aria-label="Next photo"
+                (click)="goToPhoto(1)"
+              >
+                <i class="pi pi-chevron-right" aria-hidden="true"></i>
+              </button>
+            </div>
+          }
+        </div>
+        @if (gallery().length > 1) {
+          <div
+            class="detail-gallery__thumbs"
+            role="group"
+            aria-label="Choose product photo"
+          >
+            @for (image of gallery(); track image.id; let index = $index) {
+              <button
+                type="button"
+                [attr.aria-pressed]="selectedIndex() === index"
+                [attr.aria-label]="
+                  image.altText
+                    ? 'Show ' + image.altText
+                    : 'Show photo ' + (index + 1)
+                "
+                (click)="selectPhoto(index)"
+              >
+                @if (imageSource(image); as source) {
+                  <img [src]="source" alt="" loading="lazy" decoding="async" />
+                } @else {
+                  <i class="pi pi-image" aria-hidden="true"></i>
+                  <span>{{ index + 1 }}</span>
+                }
+              </button>
+            }
+            <span class="detail-gallery__count" role="status"
+              >{{ selectedIndex() + 1 }} of {{ gallery().length }}</span
+            >
+          </div>
+        }
+        @if (galleryError()) {
+          <div class="detail-retry">
+            <p role="status">{{ galleryError() }}</p>
+            <nexa-button variant="secondary" (click)="retryGallery()"
+              >Retry photos</nexa-button
+            >
+          </div>
+        }
+      </section>
+    </div>
+
+    @if (product.kind === "family") {
+      <nexa-surface>
+        <section aria-labelledby="sku-title" [attr.aria-busy]="skusBusy()">
+          <h2 id="sku-title">Sellable SKUs</h2>
+          @if (skusBusy() && !skus()) {
+            <nexa-loading-skeleton height="5rem" ariaLabel="Loading SKUs" />
+          }
+          @if (skusError()) {
+            <div class="detail-retry">
+              <p role="alert">{{ skusError() }}</p>
+              <nexa-button
+                variant="secondary"
+                (click)="loadSkus(skus()?.page ?? 0)"
+                >Retry SKUs</nexa-button
+              >
+            </div>
+          }
+          @if (skus(); as page) {
+            <div class="sku-grid">
+              @for (sku of page.items; track sku.id) {
+                <article class="sku-card">
+                  <div class="sku-heading">
+                    <div>
+                      <h3>
+                        {{ sku.presentation || sku.variantName || sku.skuCode }}
+                      </h3>
+                      <p>
+                        {{ sku.skuCode }}
+                        @if (sku.variantName && sku.presentation) {
+                          · {{ sku.variantName }}
+                        }
+                      </p>
+                    </div>
+                    <nexa-status-chip
+                      [tone]="sku.status === 'ACTIVE' ? 'success' : 'neutral'"
+                      >{{ statusLabel(sku.status) }}</nexa-status-chip
+                    >
+                  </div>
+                  <dl class="product-facts product-facts--sku">
+                    @if (sku.gtin) {
+                      <div>
+                        <dt>GTIN</dt>
+                        <dd>{{ sku.gtin }}</dd>
+                      </div>
+                    }
+                    @if (sku.unitOfMeasure) {
+                      <div>
+                        <dt>Unit</dt>
+                        <dd>
+                          {{ sku.unitOfMeasure }}
+                          @if (sku.packQuantity !== null) {
+                            · Pack of {{ sku.packQuantity | number }}
+                          }
+                        </dd>
+                      </div>
+                    }
+                    @if (sku.packagingType) {
+                      <div>
+                        <dt>Packaging</dt>
+                        <dd>{{ sku.packagingType }}</dd>
+                      </div>
+                    }
+                    @if (
+                      sku.temperatureMin !== null && sku.temperatureMax !== null
+                    ) {
+                      <div>
+                        <dt>Temperature range</dt>
+                        <dd>
+                          {{ sku.temperatureMin | number }} °C to
+                          {{ sku.temperatureMax | number }} °C
+                        </dd>
+                      </div>
+                    }
+                    @if (sku.currentPrice; as price) {
+                      <div>
+                        <dt>Current price</dt>
+                        <dd>
+                          {{ price.currency }}
+                          {{ price.amount | number: "1.2-2" }}
+                        </dd>
+                      </div>
+                    }
+                  </dl>
+                </article>
+              } @empty {
+                <p>No SKUs have been registered for this product.</p>
+              }
+            </div>
+            @if (page.total > page.size) {
+              <nav class="sku-pagination" aria-label="SKU pages">
+                <nexa-button
+                  variant="secondary"
+                  [disabled]="skusBusy() || page.page === 0"
+                  (click)="loadSkus(page.page - 1)"
+                  >Previous</nexa-button
+                >
+                <span>Page {{ page.page + 1 }}</span>
+                <nexa-button
+                  variant="secondary"
+                  [disabled]="
+                    skusBusy() || (page.page + 1) * page.size >= page.total
+                  "
+                  (click)="loadSkus(page.page + 1)"
+                  >Next</nexa-button
+                >
+              </nav>
+            }
+          }
+        </section>
+      </nexa-surface>
+    }
+  }
+</section>

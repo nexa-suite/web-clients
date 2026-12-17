@@ -1,0 +1,227 @@
+<main
+  id="main-content"
+  class="access-page"
+  lang="es"
+  tabindex="-1"
+  aria-labelledby="access-heading"
+>
+  <section class="buyer-split" aria-label="Acceso al portal de compradores">
+    <aside class="buyer-canopy" aria-label="Nexa Buyer Portal">
+      <div class="buyer-canopy__inner">
+        <header class="buyer-brand">
+          <nexa-logo alt="Nexa" />
+          <span class="buyer-brand__surface">Buyer Portal</span>
+        </header>
+
+        <div class="buyer-canopy__story">
+          <p class="buyer-canopy__headline">Compra con trazabilidad y control</p>
+          <p class="buyer-canopy__copy">
+            Explora tu catálogo autorizado, envía solicitudes y haz seguimiento de entregas.
+          </p>
+          <ul class="buyer-canopy__features" aria-label="Capacidades del portal">
+            <li class="buyer-feature buyer-feature--catalog">
+              <span class="buyer-feature__icon"
+                ><i class="pi pi-box" aria-hidden="true"></i
+              ></span>
+              <span>Catálogo</span>
+            </li>
+            <li class="buyer-feature buyer-feature--requests">
+              <span class="buyer-feature__icon"
+                ><i class="pi pi-inbox" aria-hidden="true"></i
+              ></span>
+              <span>Solicitudes</span>
+            </li>
+            <li class="buyer-feature buyer-feature--deliveries">
+              <span class="buyer-feature__icon"
+                ><i class="pi pi-truck" aria-hidden="true"></i
+              ></span>
+              <span>Entregas en vivo</span>
+            </li>
+            <li class="buyer-feature buyer-feature--chat">
+              <span class="buyer-feature__icon"
+                ><i class="pi pi-comments" aria-hidden="true"></i
+              ></span>
+              <span>Chat con Ventas</span>
+            </li>
+          </ul>
+        </div>
+
+        <footer class="buyer-canopy__footer">
+          <ul class="buyer-pillars" aria-label="Garantías de acceso">
+            <li><i class="pi pi-gauge" aria-hidden="true"></i>Cadena de frío</li>
+            <li><i class="pi pi-verified" aria-hidden="true"></i>Cuenta verificada</li>
+          </ul>
+        </footer>
+      </div>
+
+      <svg
+        class="buyer-canopy__wave"
+        viewBox="0 0 1440 96"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M0,44 C216,74 504,90 734,68 C1008,42 1110,8 1440,40 L1440,96 L0,96 Z"
+        ></path>
+      </svg>
+    </aside>
+
+    <section class="buyer-surface">
+      <div class="access-content">
+        @if (step() === "workspace") {
+          <button
+            class="text-action"
+            type="button"
+            [disabled]="busy()"
+            (click)="goBack()"
+          >
+            <i class="pi pi-arrow-left" aria-hidden="true"></i> Volver
+          </button>
+        }
+
+        <header class="access-header">
+          <p class="access-eyebrow">PORTAL DE COMPRADORES</p>
+          <h1 #stepHeading id="access-heading" tabindex="-1">{{ title() }}</h1>
+          @if (step() === "credentials") {
+            <p class="access-intro">
+              Accede con tu correo autorizado para gestionar compras, solicitudes y entregas.
+            </p>
+          }
+        </header>
+
+        @if (message() || session.signOutError()) {
+          <p class="access-message" role="alert">
+            {{ message() || session.signOutError() }}
+          </p>
+        }
+
+        @switch (step()) {
+          @case ("credentials") {
+            <form class="access-form" (submit)="continueToWorkspace($event)">
+              <nexa-text-field
+                id="portal-identifier"
+                label="Correo electrónico"
+                leadingIcon="pi-envelope"
+                placeholder="nombre@empresa.com"
+                type="email"
+                autoComplete="username"
+                [value]="identifier()"
+                [required]="true"
+                (valueChange)="identifier.set($event)"
+              />
+              <nexa-text-field
+                id="portal-password"
+                label="Contraseña"
+                leadingIcon="pi-lock"
+                type="password"
+                autoComplete="current-password"
+                [value]="password()"
+                [required]="true"
+                (valueChange)="password.set($event)"
+              />
+              <div class="access-inline-utility">
+                <a class="text-action" routerLink="/forgot-password">¿Olvidaste tu contraseña?</a>
+              </div>
+              <nexa-button type="submit" size="large" [fullWidth]="true">
+                Continuar
+              </nexa-button>
+            </form>
+          }
+          @case ("workspace") {
+            <p class="access-intro">
+              Escribe el identificador que te dio tu proveedor para iniciar sesión.
+            </p>
+            @if (signInProgress(); as progress) {
+              <p class="access-status" role="status">{{ progress }}</p>
+            }
+            <form class="access-form" (submit)="authenticate($event)">
+              <nexa-text-field
+                id="portal-workspace"
+                label="Identificador del espacio"
+                leadingIcon="pi-building"
+                placeholder="tu-espacio"
+                [value]="workspaceSlug()"
+                [disabled]="busy()"
+                (valueChange)="workspaceSlug.set($event)"
+              />
+              <nexa-button
+                type="submit"
+                size="large"
+                [fullWidth]="true"
+                [loading]="busy()"
+              >
+                Iniciar sesión
+              </nexa-button>
+            </form>
+          }
+          @case ("contexts") {
+            @if (contexts(); as options) {
+              @if (options.length > 0) {
+                <p class="access-intro">
+                  Selecciona la empresa y el espacio donde quieres comprar.
+                </p>
+
+                <ul class="context-list" aria-label="Espacios de compra">
+                  @for (option of options; track option.membershipId) {
+                    <li>
+                      <button
+                        class="context-option"
+                        type="button"
+                        data-testid="buyer-access-context"
+                        [attr.data-workspace-slug]="option.workspaceSlug"
+                        [disabled]="busy()"
+                        (click)="enterContext(option)"
+                      >
+                        <span class="context-icon"
+                          ><i class="pi pi-building" aria-hidden="true"></i
+                        ></span>
+                        <span class="context-name">
+                          <strong>{{ option.workspaceName }}</strong>
+                          <small
+                            >{{ option.tenantName }} ·
+                            {{ option.workspaceSlug }}</small
+                          >
+                        </span>
+                        <i
+                          class="pi pi-arrow-right context-arrow"
+                          aria-hidden="true"
+                        ></i>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="access-intro">
+                  Tu cuenta no tiene espacios de compra disponibles.
+                </p>
+              }
+            } @else if (busy()) {
+              <p class="access-intro" role="status">Cargando tus espacios…</p>
+            }
+            <div class="context-actions">
+              @if (!contexts() || contexts()?.length === 0) {
+                <button
+                  class="text-action"
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="refreshContexts()"
+                >
+                  <i class="pi pi-refresh" aria-hidden="true"></i> Actualizar
+                  espacios
+                </button>
+              }
+              <button
+                class="text-action"
+                type="button"
+                [disabled]="busy()"
+                (click)="signOut()"
+              >
+                Cerrar sesión
+              </button>
+            </div>
+          }
+        }
+      </div>
+    </section>
+  </section>
+</main>

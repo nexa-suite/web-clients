@@ -1,0 +1,113 @@
+<section class="address-book" aria-labelledby="address-title">
+  <header class="actions">
+    <div>
+      <a routerLink="/profile">Mi perfil</a>
+      <h1 id="address-title">Mis direcciones de entrega</h1>
+    </div>
+    @if (canWrite() && !editor()) {
+      <nexa-button [disabled]="submitting() || reading()" (click)="openEditor()">Añadir dirección</nexa-button>
+    }
+  </header>
+  @if (!canRead()) {
+    <p role="alert">El espacio actual no permite consultar las direcciones.</p>
+  } @else {
+    @if (notice()) { <p role="status">{{ notice() }}</p> }
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+      @if (!editor()) { <nexa-button variant="quiet" (click)="load()">Volver a cargar</nexa-button> }
+    }
+    @if (editor(); as form) {
+      @if (canWrite()) {
+        <form ngNativeValidate (ngSubmit)="save(form)" class="card">
+          <h2>{{ form.current ? "Editar dirección" : "Nueva dirección" }}</h2>
+          @if (geographyError()) {
+            <p role="alert">{{ geographyError() }}</p>
+            <nexa-button variant="quiet" (click)="loadGeography(form)">Reintentar</nexa-button>
+          }
+          <fieldset [disabled]="submitting()">
+            <label>Nombre de la dirección
+              <input name="label" maxlength="120" required [(ngModel)]="form.label" placeholder="Casa, oficina o almacén">
+            </label>
+            <label>Calle y número
+              <input name="line" maxlength="240" autocomplete="street-address" required [(ngModel)]="form.line">
+            </label>
+            <div class="fields geography">
+              <label>Departamento
+                <select name="department" required [disabled]="editing()" [ngModel]="form.departmentCode" (ngModelChange)="selectDepartment(form, $event)">
+                  <option value="">Selecciona</option>
+                  @for (option of departments(); track option.code) { <option [value]="option.code">{{ option.label }}</option> }
+                </select>
+              </label>
+              <label>Provincia
+                <select name="province" required [disabled]="editing() || !form.departmentCode" [ngModel]="form.provinceCode" (ngModelChange)="selectProvince(form, $event)">
+                  <option value="">Selecciona</option>
+                  @for (option of provinces(); track option.code) { <option [value]="option.code">{{ option.label }}</option> }
+                </select>
+              </label>
+              <label>Distrito
+                <select name="district" required [disabled]="editing() || !form.provinceCode" [(ngModel)]="form.districtCode">
+                  <option value="">Selecciona</option>
+                  @for (option of districts(); track option.code) { <option [value]="option.code">{{ option.label }}</option> }
+                </select>
+              </label>
+            </div>
+            <div class="fields">
+              <label>Persona que recibe <input name="recipient" maxlength="160" [(ngModel)]="form.recipientName"></label>
+              <label>Teléfono de contacto <input name="phone" maxlength="48" type="tel" [(ngModel)]="form.recipientPhone"></label>
+            </div>
+            <label>Referencia <textarea name="reference" maxlength="500" rows="2" [(ngModel)]="form.reference"></textarea></label>
+            <div class="actions">
+              <nexa-button variant="secondary" [loading]="locating()" [disabled]="submitting()" (click)="locate(form)">
+                Usar mi ubicación actual
+              </nexa-button>
+              @if (form.latitude !== null && form.longitude !== null) {
+                <span>{{ form.latitude }}, {{ form.longitude }}</span>
+                <nexa-button variant="quiet" [disabled]="locating() || submitting()" (click)="clearLocation(form)">Quitar punto</nexa-button>
+              }
+            </div>
+            @if (locationMessage()) { <p role="status">{{ locationMessage() }}</p> }
+          </fieldset>
+          <div class="actions">
+            <nexa-button type="submit" [loading]="submitting()" [disabled]="editing() || locating() || !!geographyError()">Guardar dirección</nexa-button>
+            <nexa-button variant="quiet" [disabled]="submitting()" (click)="closeEditor()">Cancelar</nexa-button>
+          </div>
+        </form>
+      }
+    }
+    @if (reading()) {
+      <p role="status">Cargando direcciones…</p>
+    } @else if (addresses().length === 0 && !error() && !editor()) {
+      <p>Aún no tienes direcciones personales en este espacio.</p>
+    }
+    <ul class="address-list">
+      @for (address of addresses(); track address.id) {
+        <li class="card">
+          <div class="actions">
+            <h2>{{ address.label }}</h2>
+            @if (address.defaultAddress) { <span class="default">Principal</span> }
+          </div>
+          <p>{{ address.line }}</p>
+          @if (address.reference) { <p class="muted">{{ address.reference }}</p> }
+          @if (address.latitude !== null && address.longitude !== null) { <p class="muted">Con punto de entrega</p> }
+          @if (canWrite() && !editor()) {
+            @if (removing() === address.id) {
+              <div class="actions">
+                <p>¿Retirar esta dirección de tu libreta?</p>
+                <nexa-button variant="danger" [disabled]="submitting()" (click)="change(address, true)">Confirmar retirada</nexa-button>
+                <nexa-button variant="quiet" [disabled]="submitting()" (click)="removing.set(null)">Cancelar</nexa-button>
+              </div>
+            } @else {
+              <div class="actions">
+                <nexa-button variant="secondary" [disabled]="submitting()" (click)="openEditor(address)">Editar</nexa-button>
+                @if (!address.defaultAddress) {
+                  <nexa-button variant="quiet" [disabled]="submitting()" (click)="change(address, false)">Establecer como principal</nexa-button>
+                }
+                <nexa-button variant="quiet" [disabled]="submitting()" (click)="removing.set(address.id)">Retirar</nexa-button>
+              </div>
+            }
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

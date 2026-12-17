@@ -1,0 +1,70 @@
+<section class="tools-page" aria-labelledby="tools-title">
+  <header>
+    <h1 id="tools-title">Herramientas de la empresa</h1>
+    <p>Define qué ven tus compradores y qué puede hacer cada rol de tu equipo.</p>
+  </header>
+  @if (error(); as message) {
+    <p class="tools-error" role="alert">{{ message }}</p>
+  }
+  @if (catalog(); as setting) {
+    <nexa-surface>
+      <form class="tool" (submit)="save($event)">
+        <fieldset class="presets" [disabled]="busy()">
+          <legend>Plantillas de configuración</legend>
+          <p>Elige un punto de partida y revisa el efecto antes de guardar.</p>
+          <div class="preset-options">
+            @for (preset of presets; track preset.enabled) {
+              <label class="preset-option">
+                <input type="radio" name="catalog-preset" [checked]="draft() === preset.enabled"
+                  aria-describedby="catalog-impact" (change)="choosePreset(preset.enabled)">
+                <span><strong>{{ preset.label }}</strong><span>{{ preset.detail }}</span></span>
+              </label>
+            }
+          </div>
+        </fieldset>
+        <div class="tool-heading">
+          <span class="tool-icon pi pi-shopping-bag" aria-hidden="true"></span>
+          <div>
+            <h2>Catálogo de Buyer</h2>
+            <p id="catalog-description">Permite a tus compradores explorar productos y ofertas.</p>
+          </div>
+          <nexa-status-chip [tone]="setting.enabled ? 'success' : 'neutral'">
+            {{ setting.enabled ? 'Disponible' : 'Desactivado' }}
+          </nexa-status-chip>
+        </div>
+        <label class="tool-toggle">
+          <input type="checkbox" role="switch" [checked]="draft()" [disabled]="busy()"
+            aria-describedby="catalog-description catalog-impact" (change)="change($event)">
+          Publicar catálogo para compradores
+        </label>
+        <div id="catalog-impact" role="status" [class.tool-preview]="setting.enabled !== draft()">
+          @if (setting.enabled !== draft()) {
+            @if (draft()) {
+              <p><strong>Publicación pendiente</strong></p>
+              <p>Al guardar, los compradores con acceso podrán explorar el catálogo.</p>
+            } @else {
+              <p><strong>Retiro pendiente</strong></p>
+              <p>Al guardar, los compradores dejarán de poder explorar el catálogo.</p>
+            }
+          }
+          <p>Los compradores conservan sus solicitudes y pedidos. El acceso del equipo se configura por rol.</p>
+        </div>
+        <div class="tool-actions">
+          <nexa-button type="submit" [loading]="busy()" [disabled]="busy() || setting.enabled === draft()">Guardar cambios</nexa-button>
+          @if (setting.enabled !== draft()) {
+            <nexa-button type="button" variant="secondary" [disabled]="busy()" (click)="choosePreset(setting.enabled)">Descartar cambios</nexa-button>
+          }
+          <nexa-button variant="secondary" [disabled]="busy()" (click)="reload()">Actualizar</nexa-button>
+        </div>
+        @if (notice(); as message) {
+          <p role="status">{{ message }}</p>
+        }
+      </form>
+    </nexa-surface>
+  } @else if (busy()) {
+    <p role="status">Cargando herramientas…</p>
+  } @else if (error()) {
+    <nexa-button variant="secondary" (click)="reload()">Actualizar</nexa-button>
+  }
+  <platform-role-tools />
+</section>

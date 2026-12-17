@@ -1,0 +1,239 @@
+<div
+  class="platform-shell"
+  [class.platform-shell--with-sidebar]="!!session"
+  [class.platform-shell--compact]="sidebarCompact()"
+>
+  @if (session) {
+    <aside
+      class="platform-shell__sidebar"
+      aria-label="Workspace sidebar"
+      data-testid="platform-sidebar"
+    >
+      <div class="platform-shell__sidebar-header">
+        <a
+          class="platform-shell__brand-link"
+          routerLink="/"
+          routerLinkActive="platform-shell__brand-link--active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          aria-label="Nexa Platform active business context"
+        >
+          <img class="platform-shell__monogram" src="brand/canonical/nexa-nx-blue.svg" alt="" width="30" height="30">
+          <nexa-logo class="platform-shell__logo" alt="Nexa" />
+          <span class="platform-shell__product-name">Operations</span>
+        </a>
+        <button
+          type="button"
+          class="platform-shell__collapse-toggle"
+          [attr.aria-label]="
+            sidebarCompact()
+              ? 'Expand navigation sidebar'
+              : 'Collapse navigation sidebar'
+          "
+          [attr.aria-expanded]="!sidebarCompact()"
+          [attr.aria-pressed]="sidebarCompact()"
+          aria-controls="platform-primary-navigation"
+          (click)="toggleSidebarCompact()"
+        >
+          <i
+            class="pi"
+            [class.pi-angle-double-left]="!sidebarCompact()"
+            [class.pi-angle-double-right]="sidebarCompact()"
+            aria-hidden="true"
+          ></i>
+        </button>
+      </div>
+
+      @if (tenantDisplayLabel || workspaceDisplayLabel) {
+        <a
+          class="platform-shell__workspace-card"
+          routerLink="/"
+          routerLinkActive="platform-shell__workspace-card--active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          [attr.title]="contextLabel || 'Active business context'"
+        >
+          <span class="platform-shell__workspace-mark" aria-hidden="true">
+            @if (workspaceLogo(); as image) { <img [src]="image" alt=""> } @else { {{ workspaceInitials }} }
+          </span>
+          <span class="platform-shell__workspace-copy">
+            <strong>{{ organizationName() || "Workspace" }}</strong>
+            @if (workspaceDisplayLabel) {
+              <span>{{ workspaceDisplayLabel }}</span>
+            }
+          </span>
+        </a>
+      }
+
+      @if (navigationGroups().length) {
+        <nav id="platform-primary-navigation" class="platform-shell__navigation" aria-label="Platform navigation">
+          <ng-container [ngTemplateOutlet]="areaLinks" />
+        </nav>
+      }
+    </aside>
+  }
+
+  <div class="platform-shell__workspace">
+    <header class="platform-shell__header">
+      <div class="platform-shell__brand">
+        @if (session) {
+          <button
+            #mobileNavTrigger
+            type="button"
+            class="platform-shell__mobile-menu-trigger"
+            data-testid="platform-mobile-nav-trigger"
+            aria-label="Open Platform navigation"
+            [attr.aria-expanded]="mobileNavOpen()"
+            [attr.aria-controls]="
+              mobileNavOpen() ? 'platform-mobile-nav-dialog' : null
+            "
+            (click)="openMobileNav()"
+          >
+            <i class="pi pi-bars" aria-hidden="true"></i>
+          </button>
+        } @else {
+          <nexa-logo class="platform-shell__logo" alt="Nexa" />
+          <span
+            class="platform-shell__brand-divider"
+            aria-hidden="true"
+          ></span>
+          <span class="platform-shell__product-name">Nexa Platform</span>
+        }
+        @if (session) {
+          <a
+            class="platform-shell__mobile-brand"
+            routerLink="/"
+            aria-label="Nexa Platform active business context"
+          >
+            <nexa-logo class="platform-shell__logo" alt="Nexa" />
+            <span class="platform-shell__product-name">Operations</span>
+          </a>
+        }
+      </div>
+
+      @if (contextLabel; as activeContext) {
+        <a class="platform-shell__context" routerLink="/">
+          <span class="platform-shell__context-label">Operations</span>
+          <i class="pi pi-chevron-right" aria-hidden="true"></i>
+          <span class="platform-shell__context-value">{{ sectionTitle() }}</span>
+          <span class="visually-hidden">Active business context · {{ activeContext }}</span>
+        </a>
+      }
+
+      @if (session) {
+        <div class="platform-shell__account">
+          <a class="platform-shell__identity" routerLink="/profile" routerLinkActive="platform-shell__identity--active"
+            ariaCurrentWhenActive="page" aria-label="My profile">
+            <i class="pi pi-user" aria-hidden="true"></i>
+            <span>{{ identityLabel ?? "My profile" }}</span>
+          </a>
+          <nexa-button variant="quiet" size="compact" (click)="signOut.emit()">
+            Sign out
+          </nexa-button>
+        </div>
+      }
+    </header>
+
+    <main id="main-content" class="platform-shell__content" tabindex="-1">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+@if (session && mobileNavOpen()) {
+  <dialog
+    #drawerDialog
+    id="platform-mobile-nav-dialog"
+    class="platform-shell__mobile-dialog"
+    aria-labelledby="platform-mobile-nav-title"
+    (cancel)="cancelMobileNav($event)"
+    (keydown.escape)="cancelMobileNav($event)"
+  >
+    <button
+      type="button"
+      class="platform-shell__drawer-backdrop"
+      aria-label="Close Platform navigation"
+      (click)="closeMobileNav()"
+    ></button>
+    <div class="platform-shell__mobile-drawer">
+      <div class="platform-shell__mobile-drawer-header">
+        <a
+          class="platform-shell__brand-link"
+          routerLink="/"
+          (click)="closeMobileNav(false)"
+        >
+          <nexa-logo class="platform-shell__logo" alt="Nexa" />
+          <span class="platform-shell__product-name">Operations</span>
+        </a>
+        <button
+          #drawerClose
+          type="button"
+          class="platform-shell__drawer-close"
+          aria-label="Close Platform navigation"
+          (click)="closeMobileNav()"
+        >
+          <i class="pi pi-times" aria-hidden="true"></i>
+        </button>
+      </div>
+      <h2 id="platform-mobile-nav-title" class="visually-hidden">
+        Platform navigation
+      </h2>
+
+      @if (tenantDisplayLabel || workspaceDisplayLabel) {
+        <a
+          class="platform-shell__workspace-card"
+          routerLink="/"
+          routerLinkActive="platform-shell__workspace-card--active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          (click)="closeMobileNav(false)"
+        >
+          <span class="platform-shell__workspace-mark" aria-hidden="true">
+            @if (workspaceLogo(); as image) { <img [src]="image" alt=""> } @else { {{ workspaceInitials }} }
+          </span>
+          <span class="platform-shell__workspace-copy">
+            <strong>{{ organizationName() || "Workspace" }}</strong>
+            @if (workspaceDisplayLabel) {
+              <span>{{ workspaceDisplayLabel }}</span>
+            }
+          </span>
+        </a>
+      }
+
+      <nav
+        class="platform-shell__navigation platform-shell__navigation--mobile"
+        aria-label="Mobile Platform navigation"
+      >
+        <div class="platform-shell__nav-group">
+          <p class="platform-shell__nav-group-label">Context</p>
+          <a
+            class="platform-shell__navigation-link"
+            routerLink="/"
+            routerLinkActive="platform-shell__navigation-link--active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            ariaCurrentWhenActive="page"
+            (click)="closeMobileNav(false)"
+          >
+            <i class="pi pi-home" aria-hidden="true"></i>
+            <span>Operations</span>
+          </a>
+        </div>
+
+        <ng-container [ngTemplateOutlet]="areaLinks" />
+      </nav>
+    </div>
+  </dialog>
+}
+
+<ng-template #areaLinks>
+  @for (group of navigationGroups(); track group.label) {
+    <div class="platform-shell__nav-group">
+      <p class="platform-shell__nav-group-label">{{ group.label }}</p>
+      @for (area of group.areas; track area.id) {
+        <a class="platform-shell__navigation-link" [routerLink]="area.route"
+          [class.platform-shell__navigation-link--active]="isAreaActive(area)"
+          [attr.aria-current]="isAreaActive(area) ? 'page' : null"
+          [title]="area.label" (click)="closeMobileNav(false)">
+          <i class="pi {{ area.icon }}" aria-hidden="true"></i><span>{{ area.label }}</span>
+        </a>
+      }
+    </div>
+  }
+</ng-template>

@@ -1,0 +1,81 @@
+.tools-page {
+  display: grid;
+  gap: var(--nexa-space-4);
+  max-width: 82rem;
+  margin-inline: auto;
+}
+
+.tools-page h1, .tools-page h2, .tools-page p { margin: 0; }
+.tools-page nexa-surface { --nexa-surface-padding: var(--nexa-space-4); }
+.tools-page header p, .tool-heading p {
+  color: var(--nexa-color-text-secondary);
+  margin-block-start: var(--nexa-space-1);
+}
+
+.tool { display: grid; gap: var(--nexa-space-4); }
+.presets {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.presets legend { padding: 0; font-weight: 700; }
+.presets p, .preset-option span span { color: var(--nexa-color-text-secondary); }
+.presets p { margin-block: var(--nexa-space-1) var(--nexa-space-3); }
+.preset-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--nexa-space-3);
+}
+
+.preset-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nexa-space-2);
+  padding: var(--nexa-space-3);
+  border: 1px solid var(--nexa-color-border-default);
+  border-radius: var(--nexa-radius-control);
+}
+
+.preset-option:has(input:checked) {
+  border-color: var(--nexa-color-primary-700);
+  background: var(--nexa-color-primary-50);
+}
+
+.preset-option input { flex: none; accent-color: var(--nexa-color-primary-700); }
+.preset-option > span { display: grid; gap: var(--nexa-space-1); }
+
+.tool-heading, .tool-toggle, .tool-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--nexa-space-3);
+}
+
+.tool-heading > div { flex: 1 1 16rem; }
+.tool-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 0.65rem;
+  background: var(--nexa-color-primary-50);
+  color: var(--nexa-color-primary-700);
+}
+
+.tool-toggle { min-block-size: 2.75rem; font-weight: 600; }
+.tool-toggle input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--nexa-color-primary-700); }
+
+#catalog-impact { color: var(--nexa-color-text-secondary); }
+.tool-preview {
+  display: grid;
+  gap: var(--nexa-space-1);
+  padding: var(--nexa-space-3);
+  border: 1px solid var(--nexa-color-border-default);
+  border-radius: var(--nexa-radius-control);
+  background: var(--nexa-color-surface-subtle);
+}
+.tool-preview strong { color: var(--nexa-color-text-primary); }
+
+.tools-error { color: var(--nexa-color-danger-text); }

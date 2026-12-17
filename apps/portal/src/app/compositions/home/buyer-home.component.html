@@ -1,0 +1,159 @@
+<header class="home-heading">
+  <div class="home-heading__copy">
+    @if (workspaceName(); as name) { <p class="eyebrow">{{ name }}</p> }
+    <h1>Purchasing workspace</h1>
+    <p class="home-subtitle">
+      Browse your authorized catalog, submit purchase requests, and monitor live deliveries.
+    </p>
+  </div>
+  @if (catalogScope() !== undefined) {
+    <a class="primary-action" routerLink="/catalog">Browse catalog <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+  }
+</header>
+
+<nav class="quick-access" aria-label="Quick workspace access">
+  @if (catalogScope() !== undefined) {
+    <a class="quick-card quick-card--catalog" routerLink="/catalog">
+      <span class="quick-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
+      <span class="quick-card__body">
+        <strong>Catalog</strong>
+        <small>Authorized SKUs and live pricing</small>
+      </span>
+      <i class="pi pi-chevron-right quick-card__chevron" aria-hidden="true"></i>
+    </a>
+  }
+  @if (requestScope() !== undefined) {
+    <a class="quick-card quick-card--requests" routerLink="/requests">
+      <span class="quick-card__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
+      <span class="quick-card__body">
+        <strong>My requests</strong>
+        <small>Submitted quotes and drafts</small>
+      </span>
+      <i class="pi pi-chevron-right quick-card__chevron" aria-hidden="true"></i>
+    </a>
+  }
+  <a class="quick-card quick-card--deliveries" routerLink="/deliveries">
+    <span class="quick-card__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
+    <span class="quick-card__body">
+      <strong>Deliveries</strong>
+      <small>Cold-chain transit and proof</small>
+    </span>
+    <i class="pi pi-chevron-right quick-card__chevron" aria-hidden="true"></i>
+  </a>
+  <a class="quick-card quick-card--messages" routerLink="/messages">
+    <span class="quick-card__icon"><i class="pi pi-comments" aria-hidden="true"></i></span>
+    <span class="quick-card__body">
+      <strong>Messages</strong>
+      <small>Direct coordination with Sales</small>
+    </span>
+    <i class="pi pi-chevron-right quick-card__chevron" aria-hidden="true"></i>
+  </a>
+</nav>
+
+<div class="home-grid">
+  @if (catalogScope() !== undefined) {
+    <section class="panel">
+      <header class="panel-header">
+        <div>
+          <h2>Shop by category</h2>
+          <p class="panel-subtitle">Explore available product lines in your workspace.</p>
+        </div>
+        <i class="pi pi-th-large" aria-hidden="true"></i>
+      </header>
+      @if (categories.error()) {
+        <p role="alert">Categories could not be loaded.</p>
+        <button type="button" (click)="categories.reload()">Try again</button>
+      } @else if (categories.hasValue()) {
+        <div class="category-list">
+          @for (category of categories.value(); track category.id) {
+            <a routerLink="/catalog" [queryParams]="{category: category.name, q: ''}" class="category">
+              <i class="category-icon pi pi-tag" aria-hidden="true"></i>
+              <strong>{{ category.name }}</strong>
+              <i class="pi pi-chevron-right" aria-hidden="true"></i>
+            </a>
+          } @empty { <p>No categories available in this workspace.</p> }
+        </div>
+      } @else { <nexa-loading-skeleton height="72px" ariaLabel="Loading categories" /> }
+    </section>
+  }
+  @if (requestScope() !== undefined) {
+    <section class="panel">
+      <header class="panel-header">
+        <div>
+          <h2>Recent requests</h2>
+          <p class="panel-subtitle">Latest purchase commitments and current status.</p>
+        </div>
+        <a routerLink="/requests">View all <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+      </header>
+      @if (requests.error()) {
+        <p role="alert">Requests could not be loaded.</p>
+        <button type="button" (click)="requests.reload()">Try again</button>
+      } @else if (requests.hasValue()) {
+        @for (request of requests.value(); track request.id) {
+          <a class="recent-request" [routerLink]="['/requests', request.id]">
+            <i class="category-icon pi pi-file" aria-hidden="true"></i>
+            <span>
+              <strong>{{ request.code || request.id }}</strong>
+              <small>{{ request.lineCount }} {{ request.lineCount === 1 ? 'line' : 'lines' }}</small>
+            </span>
+            <nexa-status-chip>{{ request.status.replaceAll('_', ' ') }}</nexa-status-chip>
+          </a>
+        } @empty { <p>Your submitted purchase requests will appear here.</p> }
+      } @else { <nexa-loading-skeleton height="72px" ariaLabel="Loading purchase requests" /> }
+    </section>
+  }
+  @if (catalogScope() !== undefined) {
+    <section class="panel products-panel">
+      <header class="panel-header">
+        <div>
+          <h2>From your catalog</h2>
+          <p class="panel-subtitle">Ready-to-order items with your active workspace commercial terms.</p>
+        </div>
+        <a routerLink="/catalog">Full catalog <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+      </header>
+      @if (products.error()) {
+        <p role="alert">Products could not be loaded.</p>
+        <button type="button" (click)="products.reload()">Try again</button>
+      } @else if (products.hasValue()) {
+        <div class="products">
+          @for (item of products.value(); track item.catalogItemId) {
+            <article class="product">
+              <a [routerLink]="['/catalog', item.catalogItemId]">
+                <span class="product-media">
+                  <i class="pi pi-box" aria-hidden="true"></i>
+                  @if (item.image; as media) { <img [src]="media.url" alt="" loading="lazy" (error)="$any($event.target).hidden = true"> }
+                </span>
+                <span class="product-copy">
+                  @if (item.brandName) { <small>{{ item.brandName }}</small> }
+                  <strong>{{ item.itemName }}</strong>
+                  @if (item.presentation) { <span>{{ item.presentation }}</span> }
+                  @if (item.currentOfferPrice; as price) { <b>{{ price.currency }} {{ price.amount }}</b> }
+                </span>
+              </a>
+              @if (draftScope() !== undefined && item.sellableSkuId && item.availabilityStatus !== 'OUT_OF_STOCK') {
+                <button type="button" (click)="add(item)" [attr.aria-label]="'Add ' + item.itemName">
+                  <i class="pi pi-plus" aria-hidden="true"></i> Add
+                </button>
+              }
+            </article>
+          } @empty { <p>No products available in this workspace.</p> }
+        </div>
+      } @else { <nexa-loading-skeleton height="100px" ariaLabel="Loading products" /> }
+      @if (message(); as status) { <p class="status-feedback" role="status">{{ status }}</p> }
+      @if (draftScope() !== undefined && selection.productCount() > 0) {
+        <a class="draft" routerLink="/requests/new">
+          <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+          <strong>{{ selection.productCount() }} {{ selection.productCount() === 1 ? 'product' : 'products' }} selected</strong>
+          <span>Review request <i class="pi pi-arrow-right" aria-hidden="true"></i></span>
+        </a>
+      }
+    </section>
+  }
+  @if (catalogScope() === undefined && requestScope() === undefined) {
+    <section class="panel">
+      <h2>Your workspace</h2>
+      <p>Choose another workspace or open your profile to see your account details.</p>
+      <a routerLink="/workspaces">My workspaces</a>
+    </section>
+  }
+</div>

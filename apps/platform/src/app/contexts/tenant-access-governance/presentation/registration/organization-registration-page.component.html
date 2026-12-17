@@ -1,0 +1,507 @@
+<main id="main-content" class="registration-page" lang="es" tabindex="-1">
+  <div class="registration-shell">
+    <aside class="registration-rail" aria-label="Progreso de alta de empresa">
+      <div class="registration-rail__inner">
+        <header class="registration-brand">
+          <nexa-logo variant="inverse" alt="Nexa" />
+          <span class="registration-brand__surface">Operations</span>
+        </header>
+
+        <div class="registration-rail__intro">
+          <p class="rail-eyebrow">ALTA DE EMPRESA</p>
+          <p class="registration-rail__title">Prepara el espacio de tu equipo</p>
+          <p>
+            Completa el cuestionario paso a paso para solicitar un espacio aislado en Nexa
+            Operations.
+          </p>
+        </div>
+
+        @if (store.draft()) {
+          <div class="rail-progress" aria-label="Progreso del cuestionario">
+            <div class="rail-progress__meta">
+              <span>Progreso guardado</span>
+              <strong>{{ completedCount() }} de {{ steps.length }}</strong>
+            </div>
+            <div class="rail-progress__track" aria-hidden="true">
+              <div class="rail-progress__fill" [style.width.%]="progressPercent()"></div>
+            </div>
+          </div>
+        }
+
+        <nav class="rail-steps" aria-label="Pasos del registro">
+          <ol>
+            @for (item of steps; track item.number) {
+              <li>
+                <button
+                  type="button"
+                  class="step-button"
+                  [class.step-button--active]="store.draft()?.status === 'DRAFT' && store.step() === item.number"
+                  [class.step-button--completed]="isStepCompleted(item.number)"
+                  [disabled]="!canNavigateTo(item.number)"
+                  [attr.aria-current]="store.draft()?.status === 'DRAFT' && store.step() === item.number ? 'step' : null"
+                  [attr.data-testid]="'registration-step-' + item.number"
+                  (click)="store.navigate(item.number)"
+                >
+                  <span class="step-badge" aria-hidden="true">
+                    @if (isStepCompleted(item.number)) {
+                      &#10003;
+                    } @else {
+                      {{ item.number }}
+                    }
+                  </span>
+                  <span class="step-button__text">
+                    <span class="step-button__title">{{ item.title }}</span>
+                    @if (isStepCompleted(item.number)) {
+                      <span class="step-button__state">Guardado</span>
+                    }
+                  </span>
+                </button>
+              </li>
+            }
+          </ol>
+        </nav>
+
+        <footer class="registration-rail__footer">
+          <a
+            class="rail-return-link"
+            routerLink="/sign-in"
+            data-testid="registration-return-sign-in"
+          >
+            &larr; Volver al acceso de Operations
+          </a>
+        </footer>
+      </div>
+    </aside>
+
+    <section
+      class="registration-canvas"
+      aria-labelledby="registration-heading"
+      [attr.aria-busy]="store.busy()"
+    >
+      <div class="registration-canvas__inner">
+        <div class="canvas-topbar">
+          <a class="canvas-return-link" routerLink="/sign-in">
+            &larr; Volver al acceso de Operations
+          </a>
+          @if (store.draft()) {
+            <nexa-status-chip [tone]="statusTone()" emphasis="standard" data-testid="registration-status-chip">
+              {{ statusLabel() }}
+            </nexa-status-chip>
+          }
+        </div>
+
+        @if (!store.draft()) {
+          <section class="registration-start" data-testid="registration-start-panel">
+            <p class="eyebrow">NUEVA ORGANIZACIÓN</p>
+            <h1 id="registration-heading">Comienza el alta de tu empresa</h1>
+            <p class="lead">
+              Reuniremos los datos legales, tu espacio y almacén inicial, el tipo de operación,
+              la cuenta fundadora y tu plan de referencia en 6 pasos ordenados.
+            </p>
+
+            <div class="start-checklist" aria-label="Qué necesitarás">
+              <article class="checklist-card">
+                <strong>Datos de empresa y almacén</strong>
+                <p>Razón social, nombre comercial, identificador de espacio y ubicación del almacén inicial.</p>
+              </article>
+              <article class="checklist-card">
+                <strong>Cuenta fundadora sin contraseña previa</strong>
+                <p>La contraseña se configura únicamente después de que Nexa active la organización.</p>
+              </article>
+              <article class="checklist-card">
+                <strong>Revisión antes de enviar</strong>
+                <p>Cada paso se guarda en el borrador y el envío por sí mismo no autoriza el acceso.</p>
+              </article>
+            </div>
+
+            <div class="actions">
+              <nexa-button
+                [loading]="store.busy()"
+                [disabled]="store.busy() || readingResumeFile() || store.creationUnknown() || store.accessUnavailable()"
+                data-testid="create-registration-draft"
+                (click)="store.create()"
+              >
+                Crear borrador de registro
+              </nexa-button>
+              <a class="registration-link-action registration-link-action--secondary" routerLink="/sign-in">
+                Ya tengo un espacio · Iniciar sesión
+              </a>
+            </div>
+
+            <details class="resume-file">
+              <summary>Retomar un registro</summary>
+              <p id="resume-file-help">Usa el archivo de acceso que guardaste para continuar el registro o consultar su estado.</p>
+              <label for="resume-file">Archivo de acceso</label>
+              <input #resumeFile id="resume-file" type="file" accept=".json"
+                aria-describedby="resume-file-help" [disabled]="store.busy() || readingResumeFile()"
+                (change)="openResumeFile(resumeFile)">
+              @if (readingResumeFile()) {
+                <p role="status">Abriendo registro…</p>
+              }
+              @if (resumeFileError()) {
+                <p class="field-inline-error" role="alert">{{ resumeFileError() }}</p>
+              }
+            </details>
+          </section>
+        } @else if (store.draft()?.status !== 'DRAFT') {
+          <section class="activation-panel" data-testid="registration-activation-state">
+            <div class="activation-panel__header">
+              <p class="eyebrow">ESTADO DE ACTIVACIÓN</p>
+              <h1 id="registration-heading">
+                @switch (store.draft()?.status) {
+                  @case ('PENDING_ACTIVATION') { Solicitud recibida · Esperando activación }
+                  @case ('ACTIVE') { Empresa activada en Nexa Operations }
+                  @case ('REJECTED') { Solicitud no aprobada }
+                  @case ('SUSPENDED') { Solicitud suspendida }
+                  @default { Estado de tu solicitud }
+                }
+              </h1>
+            </div>
+
+            @switch (store.draft()?.status) {
+              @case ('PENDING_ACTIVATION') {
+                <aside class="warning-banner" role="status">
+                  <strong>El envío no autoriza el acceso todavía</strong>
+                  <p>
+                    Tu solicitud está pendiente de revisión y activación por parte del equipo de
+                    Nexa. Hasta completarse esa validación, no es posible iniciar sesión en el
+                    espacio.
+                  </p>
+                </aside>
+              }
+              @case ('ACTIVE') {
+                <aside class="success-banner" role="status">
+                  <strong>Solicitud aprobada</strong>
+                  <p>
+                    La empresa fue activada. Revisa el correo de la cuenta fundadora para establecer
+                    la contraseña. La disponibilidad del espacio se confirma al iniciar sesión.
+                  </p>
+                </aside>
+              }
+              @case ('REJECTED') {
+                <aside class="danger-banner" role="alert">
+                  <strong>Registro cerrado</strong>
+                  <p>La solicitud no fue aprobada. Este registro ya no admite modificaciones.</p>
+                </aside>
+              }
+              @default {
+                <aside class="info-banner" role="status">
+                  <p>Consulta el estado vigente del servidor antes de continuar.</p>
+                </aside>
+              }
+            }
+
+            <section class="review-card" aria-label="Referencia del registro">
+              <h3>Referencia y trazabilidad</h3>
+              <dl class="summary-grid">
+                <dt>Referencia de registro</dt>
+                <dd class="mono-value">{{ store.draft()?.registrationId }}</dd>
+                <dt>Estado actual</dt>
+                <dd>{{ statusLabel() }}</dd>
+                <dt>Última actualización</dt>
+                <dd>{{ formatTimestamp(store.draft()?.updatedAt) }}</dd>
+              </dl>
+            </section>
+
+            <section class="review-card" aria-label="Resumen de solicitud enviada">
+              <h3>Resumen de datos enviados</h3>
+              <dl class="summary-grid">
+                @for (item of reviewSteps; track item.number) {
+                  @for (field of stepFieldsFor(item); track field.key) {
+                    @if (savedValue(item.number, field); as value) {
+                      <dt>{{ field.label }}</dt>
+                      <dd>{{ value }}</dd>
+                    }
+                  }
+                }
+              </dl>
+            </section>
+
+            <div class="actions">
+              <nexa-button
+                variant="secondary"
+                [loading]="store.busy()"
+                [disabled]="store.busy()"
+                data-testid="refresh-registration-status"
+                (click)="store.refresh()"
+              >
+                Actualizar estado
+              </nexa-button>
+              <nexa-button variant="quiet" (click)="downloadResumeFile()">Guardar archivo de acceso</nexa-button>
+              <a
+                class="registration-link-action"
+                [class.registration-link-action--primary]="store.draft()?.status === 'ACTIVE'"
+                [class.registration-link-action--quiet]="store.draft()?.status !== 'ACTIVE'"
+                routerLink="/sign-in"
+              >
+                {{ store.draft()?.status === 'ACTIVE' ? 'Ir al acceso de Operations' : 'Volver al acceso de Operations' }}
+              </a>
+            </div>
+          </section>
+        } @else {
+          <div class="step-header">
+            <p class="eyebrow">PASO {{ store.step() }} DE {{ steps.length }}</p>
+            <h1 id="registration-heading">{{ current().title }}</h1>
+            <p class="lead">{{ current().description }}</p>
+          </div>
+
+          <aside class="session-note">
+            <p>Guarda el archivo de acceso para poder retomar este registro después de cerrar la página. Guárdalo en privado, ya que da acceso al borrador.</p>
+            <nexa-button variant="quiet" (click)="downloadResumeFile()">Guardar archivo de acceso</nexa-button>
+          </aside>
+
+          @if (store.step() < 6) {
+            <form class="step-form" (submit)="save($event)" novalidate>
+              @for (group of current().groups; track group.title) {
+                <fieldset class="field-group">
+                  <legend>{{ group.title }}</legend>
+                  @if (group.description) {
+                    <p class="field-group__description">{{ group.description }}</p>
+                  }
+
+                  <div class="field-group__body">
+                    @for (field of group.fields; track field.key) {
+                      @if (field.options; as options) {
+                        <div
+                          class="option-grid"
+                          role="radiogroup"
+                          [attr.aria-label]="field.label"
+                          [attr.data-testid]="'option-group-' + field.key"
+                        >
+                          @for (option of options; track option.value) {
+                            @if (!option.legacy || values()[field.key] === option.value) {
+                            <label
+                              class="option-card"
+                              [class.option-card--selected]="values()[field.key] === option.value"
+                              [class.option-card--disabled]="!store.editable()"
+                            >
+                              <input
+                                type="radio"
+                                [name]="field.key"
+                                [value]="option.value"
+                                [checked]="values()[field.key] === option.value"
+                                [disabled]="!store.editable()"
+                                (change)="selectOption(field.key, option.value)"
+                              />
+                              <span class="option-card__content">
+                                <span class="option-card__title">{{ option.label }}</span>
+                                <span class="option-card__description">{{ option.description }}</span>
+                              </span>
+                            </label>
+                            }
+                          }
+                        </div>
+                        @if (fieldErrors()[field.key]; as optionError) {
+                          <p role="alert" class="field-inline-error">{{ optionError }}</p>
+                        }
+                      } @else {
+                        <nexa-text-field
+                          [id]="field.key"
+                          [label]="field.label"
+                          [placeholder]="field.placeholder || ''"
+                          [type]="field.type || 'text'"
+                          [helper]="field.helper || ''"
+                          [error]="fieldError(field.key)"
+                          [autoComplete]="field.autoComplete || ''"
+                          [required]="!field.optional"
+                          [disabled]="!store.editable()"
+                          [value]="values()[field.key] || ''"
+                          (valueChange)="setValue(field.key, $event)"
+                        />
+                        @if (field.key === 'workspaceSlug') {
+                          <p class="slug-preview">
+                            Identificador previsto para acceso:
+                            <code>{{ formattedSlugPreview() }}</code>
+                          </p>
+                        }
+                      }
+                    }
+                  </div>
+                </fieldset>
+              }
+
+              @if (validation()) {
+                <p role="alert" class="danger-banner">{{ validation() }}</p>
+              }
+
+              <div class="actions">
+                @if (store.step() > 1) {
+                  <nexa-button
+                    type="button"
+                    variant="secondary"
+                    [disabled]="!store.editable()"
+                    (click)="store.navigate(store.step() - 1)"
+                  >
+                    Paso anterior
+                  </nexa-button>
+                }
+                <nexa-button
+                  type="submit"
+                  [loading]="store.busy()"
+                  [disabled]="!store.editable()"
+                  data-testid="save-registration-step"
+                >
+                  Guardar y continuar
+                </nexa-button>
+              </div>
+            </form>
+          } @else {
+            <div class="review-stack" data-testid="registration-review">
+              @for (item of reviewSteps; track item.number) {
+                <section class="review-card" [attr.aria-label]="item.title">
+                  <div class="review-card__header">
+                    <div>
+                      <p class="review-card__step">Paso {{ item.number }}</p>
+                      <h3>{{ item.title }}</h3>
+                    </div>
+                    <button
+                      type="button"
+                      class="edit-step-button"
+                      [disabled]="!store.editable()"
+                      [attr.data-testid]="'edit-step-' + item.number"
+                      (click)="store.navigate(item.number)"
+                    >
+                      Editar
+                    </button>
+                  </div>
+                  <dl class="summary-grid">
+                    @for (field of stepFieldsFor(item); track field.key) {
+                      <dt>{{ field.label }}</dt>
+                      <dd>{{ savedValue(item.number, field) || 'Sin indicar' }}</dd>
+                    }
+                  </dl>
+                </section>
+              }
+
+              @if (publishedTerms(); as terms) {
+                <section class="terms-card" aria-label="Términos del registro" data-testid="registration-terms-published">
+                  <div class="terms-card__header">
+                    <div>
+                      <p class="eyebrow">TÉRMINOS VIGENTES</p>
+                      <h3>{{ terms.title }}</h3>
+                    </div>
+                    <nexa-status-chip
+                      [tone]="hasAcceptedCurrentTerms() ? 'success' : 'neutral'"
+                      emphasis="standard"
+                    >
+                      {{ hasAcceptedCurrentTerms() ? 'Aceptados · v' + terms.version : 'Versión ' + terms.version }}
+                    </nexa-status-chip>
+                  </div>
+                  <div class="terms-card__body">{{ terms.text }}</div>
+                  <label class="acceptance">
+                    <input
+                      type="checkbox"
+                      [checked]="termsAccepted()"
+                      [disabled]="!store.editable()"
+                      (change)="toggleTerms($event)"
+                    />
+                    <span>He leído y acepto los términos vigentes ({{ terms.version }}).</span>
+                  </label>
+                  <div class="actions">
+                    <nexa-button
+                      variant="secondary"
+                      [loading]="store.busy()"
+                      [disabled]="!store.editable() || !termsAccepted()"
+                      data-testid="save-registration-terms"
+                      (click)="saveTerms()"
+                    >
+                      Guardar aceptación
+                    </nexa-button>
+                  </div>
+                </section>
+              } @else {
+                <aside
+                  class="warning-banner"
+                  role="status"
+                  data-testid="registration-terms-unpublished"
+                >
+                  <strong>Términos de registro aún no publicados</strong>
+                  <p>
+                    Los datos de tu empresa ya pueden quedar guardados en el borrador. El envío de
+                    la solicitud permanecerá deshabilitado hasta que los términos legales vigentes
+                    estén publicados y puedas aceptarlos explícitamente.
+                  </p>
+                </aside>
+              }
+
+              <aside class="info-banner" role="note" data-testid="registration-non-auth-notice">
+                <strong>El envío no autoriza el acceso de inmediato</strong>
+                <p>
+                  Al enviar la solicitud, tu empresa pasa a estado <em>Pendiente de activación</em>.
+                  Solo tras la revisión y activación por parte de Nexa se habilitará el espacio y la
+                  cuenta fundadora.
+                </p>
+              </aside>
+
+              <div class="actions">
+                <nexa-button
+                  variant="secondary"
+                  [disabled]="!store.editable()"
+                  (click)="store.navigate(5)"
+                >
+                  Paso anterior
+                </nexa-button>
+                <nexa-button
+                  [disabled]="!canSubmit()"
+                  [loading]="store.busy()"
+                  data-testid="submit-registration"
+                  (click)="submit()"
+                >
+                  Solicitar activación
+                </nexa-button>
+              </div>
+            </div>
+          }
+        }
+
+        @if (store.message()) {
+          <p role="status" aria-live="polite" class="status-banner">{{ store.message() }}</p>
+        }
+
+        @if (store.error()) {
+          <p role="alert" class="danger-banner">{{ store.error() }}</p>
+        }
+
+        @if (store.stale()) {
+          <div class="recovery-actions">
+            <nexa-button
+              variant="secondary"
+              [disabled]="store.busy()"
+              [loading]="store.busy()"
+              data-testid="refresh-stale-draft"
+              (click)="store.refresh()"
+            >
+              Actualizar borrador
+            </nexa-button>
+          </div>
+        }
+
+        @if (store.unknownOutcome()) {
+          <div class="recovery-actions">
+            <nexa-button
+              [disabled]="store.busy()"
+              [loading]="store.busy()"
+              data-testid="retry-registration-command"
+              (click)="store.retry()"
+            >
+              Recuperar el mismo envío
+            </nexa-button>
+          </div>
+        }
+
+        @if (store.draft()?.status === 'DRAFT' && !store.stale()) {
+          <div class="draft-utility">
+            <nexa-button
+              variant="quiet"
+              [disabled]="store.busy()"
+              data-testid="refresh-registration-draft"
+              (click)="store.refresh()"
+            >
+              Consultar borrador guardado
+            </nexa-button>
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+</main>

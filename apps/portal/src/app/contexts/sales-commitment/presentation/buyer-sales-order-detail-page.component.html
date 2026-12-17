@@ -1,0 +1,195 @@
+<section class="sales-commitment-page" aria-labelledby="buyer-order-detail-title">
+  <a class="sales-commitment-page__back" routerLink="/orders">← My orders</a>
+  @let view = state();
+  @switch (view.status) {
+    @case ('loading') {
+      <p role="status" aria-live="polite">Loading sales order…</p>
+      <nexa-loading-skeleton height="3.5rem" ariaLabel="Loading sales order" />
+    }
+    @case ('error') {
+      <nexa-surface tone="inset">
+        <div role="alert">
+          <h1 id="buyer-order-detail-title">Order unavailable</h1>
+          <p>{{ view.message }}</p>
+          <nexa-button variant="secondary" (click)="refresh()">Try again</nexa-button>
+        </div>
+      </nexa-surface>
+    }
+    @case ('ready') {
+      @let order = view.order;
+      <header class="sales-commitment-page__heading">
+        <div>
+          <p class="sales-commitment-page__eyebrow">SALES ORDER</p>
+          <div class="sales-commitment-page__title-row">
+            <h1 id="buyer-order-detail-title">{{ order.number || "Sales order" }}</h1>
+            <nexa-status-chip [tone]="statusTone(order.status)">{{ order.status.replaceAll('_', ' ') }}</nexa-status-chip>
+          </div>
+          <p>Current status: <strong>{{ order.status.replaceAll('_', ' ') }}</strong></p>
+        </div>
+        <nexa-button variant="secondary" size="compact" (click)="refresh()">Refresh</nexa-button>
+      </header>
+
+      <nexa-surface tone="default">
+        <dl class="sales-commitment-page__facts">
+          <div><dt>Requested delivery</dt><dd>{{ order.requestedDeliveryDate }}</dd></div>
+          <div><dt>Payment preference</dt><dd>{{ order.paymentOption ? (order.paymentOption.replaceAll('_', ' ') | titlecase) : 'Not provided' }}</dd></div>
+          <div><dt>Order total</dt><dd>{{ order.currency }} {{ order.total }}</dd></div>
+          @if (order.sourcePurchaseRequestId && canReadRequests()) {
+            <div><dt>Purchase request</dt><dd><a [routerLink]="['/requests', order.sourcePurchaseRequestId]">View original request</a></dd></div>
+          }
+        </dl>
+      </nexa-surface>
+
+      <nexa-surface tone="default" aria-labelledby="buyer-order-deliveries-title">
+        <div class="sales-commitment-page__section-heading">
+          <div>
+            <h2 id="buyer-order-deliveries-title">Deliveries &amp; tracking</h2>
+            <p>Deliveries reported by the supplier for this order.</p>
+          </div>
+          @if (view.deliveries.status !== 'disabled') {
+            <a class="sales-commitment-page__back" routerLink="/deliveries">All deliveries</a>
+          }
+        </div>
+        @switch (view.deliveries.status) {
+          @case ('disabled') {
+            <p class="sales-commitment-page__notice">
+              Delivery tracking is not enabled for this Buyer membership.
+            </p>
+          }
+          @case ('loading') {
+            <p role="status" aria-live="polite">Checking supplier deliveries for this order…</p>
+            <nexa-loading-skeleton height="2.75rem" ariaLabel="Checking supplier deliveries" />
+          }
+          @case ('error') {
+            <div class="sales-commitment-page__notice sales-commitment-page__notice--error" role="alert">
+              <p>{{ view.deliveries.message }}</p>
+              <div class="sales-commitment-page__actions">
+                <nexa-button variant="secondary" size="compact" (click)="retryDeliveries()">Retry deliveries</nexa-button>
+                <a class="sales-commitment-page__back" routerLink="/deliveries">Open My deliveries</a>
+              </div>
+            </div>
+          }
+          @case ('ready') {
+            @if (view.deliveries.items.length === 0) {
+              <p class="sales-commitment-page__notice" data-testid="buyer-order-no-delivery">
+                No delivery is visible for this order yet. Deliveries appear here once the supplier dispatches or publishes them to the Buyer projection.
+              </p>
+            } @else {
+              @if (isPartialDeliveryContext(order, view.deliveries.items)) {
+                <p class="sales-commitment-page__notice sales-commitment-page__notice--warning" role="status">
+                  Partial delivery state: this order is not completed yet. Delivered items and remaining open obligations are tracked separately across deliveries for follow-up.
+                </p>
+              }
+              <ul class="sales-commitment-page__related-list" data-testid="buyer-order-deliveries-list">
+                @for (delivery of view.deliveries.items; track delivery.id) {
+                  <li class="sales-commitment-page__related-card">
+                    <div>
+                      <div class="sales-commitment-page__title-row">
+                        <strong>Delivery for {{ delivery.salesOrderNumber }}</strong>
+                        <nexa-status-chip [tone]="statusTone(delivery.status)">{{ delivery.status.replaceAll('_', ' ') }}</nexa-status-chip>
+                      </div>
+                      <p>
+                        Scheduled: {{ delivery.scheduledAt ? (delivery.scheduledAt | date: 'medium') : 'Not scheduled' }}
+                        @if (delivery.dispatchedAt) {
+                          · Dispatched: {{ delivery.dispatchedAt | date: 'medium' }}
+                        }
+                        @if (delivery.proofOfDeliveryStatus) {
+                          · POD: {{ delivery.proofOfDeliveryStatus }}
+                        }
+                      </p>
+                    </div>
+                    <a class="sales-commitment-page__back" [routerLink]="['/deliveries', delivery.id]">Track delivery →</a>
+                  </li>
+                }
+              </ul>
+              @if (view.deliveries.truncated) {
+                <p class="sales-commitment-page__notice">
+                  Additional deliveries exist in this account. Open <a class="sales-commitment-page__back" routerLink="/deliveries">My deliveries</a> to browse every page.
+                </p>
+              }
+            }
+            <p class="sales-commitment-page__boundary">
+              Supplier dispatch, driver attempts, proof of delivery (POD), and Buyer receipt are distinct facts reported separately by the API.
+            </p>
+          }
+        }
+      </nexa-surface>
+
+      @if (view.documents.status !== 'disabled') {
+        <nexa-surface tone="default" aria-labelledby="buyer-order-documents-title">
+          <div class="sales-commitment-page__section-heading">
+            <div>
+              <h2 id="buyer-order-documents-title">Related documents</h2>
+              <p>Authorized order and proof of delivery documents linked to this Sales Order.</p>
+            </div>
+            <a class="sales-commitment-page__back" routerLink="/documents">All documents</a>
+          </div>
+          @switch (view.documents.status) {
+            @case ('loading') {
+              <p role="status" aria-live="polite">Checking linked documents…</p>
+              <nexa-loading-skeleton height="2.75rem" ariaLabel="Checking linked documents" />
+            }
+            @case ('error') {
+              <div class="sales-commitment-page__notice sales-commitment-page__notice--error" role="alert">
+                <p>{{ view.documents.message }}</p>
+                <div class="sales-commitment-page__actions">
+                  <nexa-button variant="secondary" size="compact" (click)="retryDocuments()">Retry documents</nexa-button>
+                  <a class="sales-commitment-page__back" routerLink="/documents">Open Documents</a>
+                </div>
+              </div>
+            }
+            @case ('ready') {
+              @if (view.documents.items.length === 0) {
+                <p class="sales-commitment-page__notice">
+                  No documents are linked to this order yet.
+                </p>
+              } @else {
+                <ul class="sales-commitment-page__related-list" data-testid="buyer-order-documents-list">
+                  @for (doc of view.documents.items; track doc.id) {
+                    <li class="sales-commitment-page__related-card">
+                      <div>
+                        <div class="sales-commitment-page__title-row">
+                          <strong>{{ doc.documentType.replaceAll('_', ' ') }}</strong>
+                          <nexa-status-chip [tone]="statusTone(doc.status)">{{ doc.status }}</nexa-status-chip>
+                        </div>
+                        <p>
+                          @if (doc.subjectType === 'PROOF_OF_DELIVERY' || doc.documentType === 'POD_REPORT') {
+                            Proof of delivery ·
+                          }
+                          {{ doc.format }} · Created {{ doc.createdAt | date: 'medium' }}
+                        </p>
+                      </div>
+                      <a class="sales-commitment-page__back" [routerLink]="['/documents', doc.id]">Open document →</a>
+                    </li>
+                  }
+                </ul>
+              }
+            }
+          }
+        </nexa-surface>
+      }
+
+      <nexa-surface tone="default">
+        <h2>Order items</h2>
+        <div class="sales-commitment-page__table-wrap">
+          <table>
+            <thead>
+              <tr><th>Item</th><th>SKU</th><th>Quantity</th><th>Unit price</th><th>Subtotal</th></tr>
+            </thead>
+            <tbody>
+              @for (line of order.lines; track $index) {
+                <tr>
+                  <td>{{ line.itemName || line.presentation || 'Catalog item' }}</td>
+                  <td>{{ line.skuCode || line.skuId || '—' }}</td>
+                  <td>{{ line.quantity }} {{ line.unit || '' }}</td>
+                  <td>{{ line.unitPriceCurrency || '' }} {{ line.unitPriceAmount ?? '—' }}</td>
+                  <td>{{ line.unitPriceCurrency || '' }} {{ line.lineSubtotal ?? '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </nexa-surface>
+    }
+  }
+</section>

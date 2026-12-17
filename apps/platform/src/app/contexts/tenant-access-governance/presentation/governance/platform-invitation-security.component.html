@@ -1,0 +1,143 @@
+<section
+  class="platform-governance-page"
+  aria-labelledby="invitation-security-title"
+>
+  <header class="platform-governance-page__heading">
+    <div>
+      <h1 id="invitation-security-title">Seguridad de acceso</h1>
+      <p>
+        Estos ajustes se aplican a las invitaciones del equipo en todos los
+        espacios de la organización.
+      </p>
+    </div>
+    <nexa-button
+      variant="secondary"
+      [routerLink]="canOpenSetup() ? '/organization/setup' : '/'"
+    >
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      {{ canOpenSetup() ? "Preparar espacio" : "Inicio" }}
+    </nexa-button>
+  </header>
+
+  @if (error()) {
+    <p class="platform-governance-page__error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="platform-governance-page__notice" role="status">{{ notice() }}</p>
+  }
+
+  @if (draft(); as edit) {
+    <form
+      class="invitation-security-form"
+      (submit)="save($event)"
+      [attr.aria-busy]="busy()"
+      novalidate
+    >
+      <nexa-surface class="invitation-security-panel">
+        <fieldset [disabled]="busy() || needsReload()">
+          <legend>
+            <i class="pi pi-envelope" aria-hidden="true"></i> Invitaciones
+          </legend>
+          <label for="invitation-expiration"
+            >Vigencia de la invitación en horas</label
+          >
+          <input
+            id="invitation-expiration"
+            name="invitationExpirationHours"
+            type="number"
+            [ngModel]="edit.invitationExpirationHours"
+            (ngModelChange)="update('invitationExpirationHours', $event)"
+            min="1"
+            max="168"
+            step="1"
+            required
+            aria-describedby="invitation-expiration-help"
+            [attr.aria-invalid]="
+              validity()?.invitationExpirationHours === false
+            "
+          />
+          <p id="invitation-expiration-help" class="invitation-security-help">
+            De 1 a 168 horas. Rige al enviar o reenviar una invitación.
+          </p>
+          <label for="invitation-domain">Dominio de correo (opcional)</label>
+          <input
+            id="invitation-domain"
+            name="requiredEmailDomain"
+            type="text"
+            [ngModel]="edit.requiredEmailDomain"
+            (ngModelChange)="update('requiredEmailDomain', $event)"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="ejemplo.com"
+            aria-describedby="invitation-domain-help"
+            [attr.aria-invalid]="validity()?.requiredEmailDomain === false"
+          />
+          <p id="invitation-domain-help" class="invitation-security-help">
+            @if (validity()?.requiredEmailDomain === false) {
+              Escribe un dominio como ejemplo.com, sin @ ni espacios.
+            } @else {
+              Las nuevas invitaciones deben usar el dominio exacto. Déjalo vacío
+              para permitir cualquier dominio.
+            }
+          </p>
+        </fieldset>
+      </nexa-surface>
+      <nexa-surface class="invitation-security-panel">
+        <fieldset [disabled]="busy() || needsReload()">
+          <legend>
+            <i class="pi pi-key" aria-hidden="true"></i> Contraseña
+          </legend>
+          <label for="invitation-password-length"
+            >Longitud mínima de contraseña</label
+          >
+          <input
+            id="invitation-password-length"
+            name="passwordMinLength"
+            type="number"
+            [ngModel]="edit.passwordMinLength"
+            (ngModelChange)="update('passwordMinLength', $event)"
+            min="12"
+            max="72"
+            step="1"
+            required
+            aria-describedby="invitation-password-help"
+            [attr.aria-invalid]="validity()?.passwordMinLength === false"
+          />
+          <p id="invitation-password-help" class="invitation-security-help">
+            De 12 a 72 caracteres. Se aplica al aceptar una invitación.
+          </p>
+        </fieldset>
+      </nexa-surface>
+      <div
+        class="platform-governance-page__actions invitation-security-actions"
+      >
+        <nexa-button type="submit" [disabled]="!canSave()"
+          >Guardar cambios</nexa-button
+        >
+        @if (needsReload()) {
+          <nexa-button
+            variant="secondary"
+            [disabled]="busy()"
+            (click)="reload()"
+            >Cargar valores actuales</nexa-button
+          >
+        }
+      </div>
+    </form>
+  } @else if (busy()) {
+    <nexa-surface class="platform-governance-page__panel">
+      <p role="status">Cargando configuración de invitaciones…</p>
+      <nexa-loading-skeleton
+        height="52px"
+        ariaLabel="Cargando los requisitos de acceso"
+      />
+    </nexa-surface>
+  } @else if (error() && canManage()) {
+    <div>
+      <nexa-button variant="secondary" (click)="reload()"
+        >Volver a intentar</nexa-button
+      >
+    </div>
+  }
+</section>

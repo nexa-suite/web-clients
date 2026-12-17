@@ -1,0 +1,68 @@
+<section class="own-profile" aria-labelledby="own-profile-title">
+  <header><h1 id="own-profile-title">My profile</h1></header>
+
+  @if (error()) { <p class="own-profile__error" role="alert">{{ error() }}</p> }
+  @if (feedback()) { <p class="own-profile__feedback" role="status">{{ feedback() }}</p> }
+  @if (loading()) {
+    <nexa-loading-skeleton height="11rem" ariaLabel="Loading profile" />
+  } @else if (profile(); as saved) {
+    @if (draft(); as details) {
+      <div class="own-profile__layout">
+        <nexa-surface>
+          <article class="own-profile__card">
+            <div class="own-profile__identity">
+              <span class="own-profile__avatar" aria-hidden="true">{{ initials() }}</span>
+              <div><h2>{{ saved.displayName }}</h2><p>{{ saved.email }}</p></div>
+            </div>
+            @if (tenant() || workspace()) {
+              <dl class="own-profile__context">
+                @if (tenant(); as name) { <div><dt>Organization</dt><dd>{{ name }}</dd></div> }
+                @if (workspace(); as name) { <div><dt>Workspace</dt><dd>{{ name }}</dd></div> }
+              </dl>
+            }
+          </article>
+        </nexa-surface>
+        <nexa-surface>
+          <form class="own-profile__card" (submit)="submit($event)">
+            <h2>Personal details</h2>
+            <fieldset [disabled]="saving()">
+              <label>Display name
+                <input required maxlength="160" autocomplete="name" [value]="details.displayName"
+                  (input)="change('displayName', $event)" />
+              </label>
+              <label>Phone
+                <input type="tel" maxlength="64" autocomplete="tel" [value]="details.phone ?? ''"
+                  (input)="change('phone', $event)" />
+              </label>
+            </fieldset>
+            <h2>Preferences</h2>
+            <fieldset [disabled]="saving()">
+              <label>Preferred language
+                <select [value]="details.preferredLanguage" (change)="change('preferredLanguage', $event)">
+                  <option value="en">English</option>
+                  <option value="es">Español</option>
+                </select>
+              </label>
+              <label>Time zone
+                <input required maxlength="64" list="profile-time-zones" [value]="details.timezone"
+                  aria-describedby="profile-timezone-help" (input)="change('timezone', $event)" />
+                <small id="profile-timezone-help">Use a regional time zone such as America/Lima.</small>
+                <datalist id="profile-time-zones">
+                  <option value="America/Lima"></option><option value="UTC"></option>
+                </datalist>
+              </label>
+            </fieldset>
+            <div class="own-profile__actions">
+              @if (conflict()) {
+                <nexa-button variant="secondary" (click)="reload()">Reload saved profile</nexa-button>
+              }
+              <nexa-button type="submit" [loading]="saving()" [disabled]="saving() || conflict()">Save changes</nexa-button>
+            </div>
+          </form>
+        </nexa-surface>
+      </div>
+    }
+  } @else if (error()) {
+    <nexa-button variant="secondary" (click)="reload()">Retry</nexa-button>
+  }
+</section>

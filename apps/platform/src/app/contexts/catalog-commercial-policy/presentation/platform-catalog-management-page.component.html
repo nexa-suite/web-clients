@@ -1,0 +1,701 @@
+<section class="catalog-management">
+  <header class="catalog-management__header">
+    <div>
+      <h1>Catalog management</h1>
+      <p>
+        {{ canManageProducts ? 'Registra productos, presentaciones y fotos para el catálogo.' : 'Consulta tus productos y gestiona las herramientas disponibles.' }}
+      </p>
+    </div>
+    <div class="catalog-management__header-actions">
+      <a routerLink="/catalog">View catalog</a>
+      @if (canManageProducts) {
+        <nexa-button [disabled]="busy()" (click)="openFamilyCreation()">
+          <i class="pi pi-plus" aria-hidden="true"></i> Nuevo producto
+        </nexa-button>
+      }
+      <nexa-button variant="secondary" [disabled]="busy()" (click)="refresh()">
+        Refresh records
+      </nexa-button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <p class="message message--error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="message message--notice" role="status">{{ notice() }}</p>
+  }
+  @if (unknownCreate(); as uncertain) {
+    <nexa-surface class="uncertain-panel">
+      <h2>Check an uncertain create</h2>
+      <p>
+        The create command did not return a definite result. The form is blocked
+        while the server list is checked, so it cannot submit that create again
+        automatically.
+      </p>
+      @if (uncertain.resource === "variant" && canManageProducts) {
+        <p>
+          If the list still has no matching variant, retrying the unchanged
+          request uses the same idempotency key.
+        </p>
+      }
+      <div class="toolbar">
+        <nexa-button
+          variant="secondary"
+          [disabled]="busy()"
+          (click)="checkUnknownCreate()"
+        >
+          Check server list again
+        </nexa-button>
+        @if (uncertain.resource === "variant" && canManageProducts) {
+          <nexa-button
+            [disabled]="busy()"
+            (click)="retryUnknownVariant()"
+          >
+            Retry same variant command
+          </nexa-button>
+        }
+      </div>
+    </nexa-surface>
+  }
+
+  <nexa-surface>
+    <div class="section-heading">
+      <div>
+        <h2>Product families</h2>
+        <p>Busca por nombre o filtra por marca y categoría.</p>
+      </div>
+      <label class="compact-field">
+        <span>Find a family</span>
+        <input name="familySearch" [(ngModel)]="familySearch" (keyup.enter)="searchFamilies()" />
+      </label>
+      <label class="compact-field">
+        <span>Brand</span>
+        <select name="familyBrandSearch" [(ngModel)]="familyBrandSearch" (ngModelChange)="searchFamilies()" [disabled]="busy()">
+          <option value="">All brands</option>
+          @for (brand of activeBrandLookups(); track brand.id) {
+            <option [value]="brand.name">{{ brand.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="compact-field">
+        <span>Category / type</span>
+        <select name="familyCategorySearch" [(ngModel)]="familyCategorySearch" (ngModelChange)="searchFamilies()" [disabled]="busy()">
+          <option value="">All categories</option>
+          @for (category of activeCategoryLookups(); track category.id) {
+            <option [value]="category.name">{{ category.name }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    @if (familyListPage(); as page) {
+      @if (page.total > page.size) {
+        <div class="toolbar" aria-label="Product family pages">
+          <nexa-button variant="secondary" [disabled]="busy() || page.page === 0" (click)="changeFamilyPage(-1)">Previous</nexa-button>
+          <span>Page {{ page.page + 1 }} · {{ page.total }} product families</span>
+          <nexa-button variant="secondary" [disabled]="busy() || (page.page + 1) * page.size >= page.total" (click)="changeFamilyPage(1)">Next</nexa-button>
+        </div>
+      }
+    }
+    <div class="toolbar">
+      <nexa-button variant="secondary" [disabled]="busy()" (click)="searchFamilies()">Search families</nexa-button>
+    </div>
+
+    @if (canManageProducts && creatingFamily()) {
+      <form #familyForm="ngForm" #familyFormSection class="catalog-create-form" tabindex="-1"
+        aria-labelledby="catalog-create-product-title" (ngSubmit)="familyForm.valid && createFamily()">
+        <h3 id="catalog-create-product-title">Datos del producto</h3>
+        <div class="fields">
+          <label><span>Nombre</span><input name="familyName" [(ngModel)]="familyDraft.name" required maxlength="200" /></label>
+          <label><span>Código de familia</span><input name="familyCode" [(ngModel)]="familyDraft.code" required maxlength="80" /></label>
+          <label>
+            <span>Categoría</span>
+            <select name="familyCategory" [(ngModel)]="familyDraft.categoryId" required>
+              <option value="">Selecciona una categoría</option>
+              @for (category of activeCategoryLookups(); track category.id) {
+                <option [value]="category.id">{{ category.name }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Marca</span>
+            <select name="familyBrand" [(ngModel)]="familyDraft.brandId" required>
+              <option value="">Selecciona una marca</option>
+              @for (brand of activeBrandLookups(); track brand.id) {
+                <option [value]="brand.id">{{ brand.name }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Conservación</span>
+            <select name="familyStorage" [(ngModel)]="familyDraft.storageFamily" required>
+              <option [ngValue]="'AMBIENT'">Ambiente</option>
+              <option [ngValue]="'REFRIGERATED'">Refrigerado</option>
+              <option [ngValue]="'FROZEN'">Congelado</option>
+            </select>
+          </label>
+          <label><span>País de origen</span><input name="familyCountry" [(ngModel)]="familyDraft.countryOfOrigin" maxlength="2" placeholder="PE" /></label>
+          <label><span>Referencia del fabricante</span><input name="familyManufacturer" [(ngModel)]="familyDraft.manufacturerReference" maxlength="160" /></label>
+          <label><span>Referencia del proveedor</span><input name="familySupplier" [(ngModel)]="familyDraft.supplierReference" maxlength="160" /></label>
+          <label class="field-wide"><span>Descripción</span><textarea name="familyDescription" [(ngModel)]="familyDraft.description" maxlength="4000" rows="3"></textarea></label>
+        </div>
+        <div class="toolbar">
+          <nexa-button type="submit" [loading]="busy()" [disabled]="busy() || familyForm.invalid || unknownCreate()?.resource === 'family'">Guardar y continuar</nexa-button>
+          <nexa-button variant="quiet" [disabled]="busy()" (click)="creatingFamily.set(false)">Cerrar formulario</nexa-button>
+        </div>
+      </form>
+    }
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Producto</th><th>Marca / categoría</th><th>Conservación</th><th>Estado</th><th>SKUs</th><th>Acciones</th></tr></thead>
+        <tbody>
+          @for (family of families(); track family.id) {
+            <tr [class.selected-row]="selectedFamily()?.id === family.id">
+              <td><strong>{{ family.name }}</strong><small>{{ family.code }}</small></td>
+              <td><strong>{{ family.brandName }}</strong><small>{{ family.categoryName }}</small></td>
+              <td>{{ family.storageFamily }}</td>
+              <td>{{ family.status }}</td>
+              <td>{{ family.skuCount }}</td>
+              <td class="row-actions">
+                <nexa-button variant="secondary" [disabled]="busy()" (click)="selectFamily(family)">Gestionar producto</nexa-button>
+                @if (canManageProducts && family.status !== 'ARCHIVED') {
+                  <nexa-button variant="quiet" [disabled]="busy()" (click)="toggleFamily(family)">{{ family.status === 'ACTIVE' ? 'Deactivate' : 'Activate' }}</nexa-button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6">No families found in this server page.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </nexa-surface>
+
+  @if (selectedFamily(); as family) {
+    <section class="family-workspace" #familyWorkspace tabindex="-1" aria-labelledby="family-workspace-title">
+      <header class="section-heading family-workspace__heading">
+        <div>
+          <p class="eyebrow">{{ family.brandName }}</p>
+          <h2 id="family-workspace-title">{{ family.name }}</h2>
+          <p>{{ family.categoryName }} · {{ family.status === 'ACTIVE' ? 'Activo' : family.status === 'DRAFT' ? 'Borrador' : family.status === 'ARCHIVED' ? 'Archivado' : 'Inactivo' }}</p>
+          @if (canManageProducts && family.status === 'DRAFT') {
+            <p>Para que Buyer vea el producto, activa la familia y un SKU con precio vigente.</p>
+          }
+        </div>
+        <div class="toolbar">
+          <nexa-button variant="secondary" (click)="focusFamilyPart('sku')">
+            <i class="pi pi-barcode" aria-hidden="true"></i> {{ canManageProducts ? 'Añadir SKU' : 'Ver SKU' }}
+          </nexa-button>
+          @if (canManageProducts) {
+            <nexa-button variant="secondary" (click)="focusFamilyPart('photos')">
+              <i class="pi pi-images" aria-hidden="true"></i> Gestionar fotos
+            </nexa-button>
+            @if (family.status !== 'ARCHIVED') {
+              <nexa-button variant="secondary" [disabled]="busy()" (click)="toggleFamily(family)">
+                {{ family.status === 'ACTIVE' ? 'Desactivar producto' : 'Activar producto' }}
+              </nexa-button>
+            }
+          }
+        </div>
+      </header>
+      <div class="management-grid" aria-label="Variantes y SKU">
+      <nexa-surface>
+        <div class="section-heading">
+          <div>
+            <h2>Variantes</h2>
+            <p>Crea una variante si el producto tiene diferentes tamaños o presentaciones.</p>
+          </div>
+        </div>
+        @if (canManageProducts) {
+          <form #variantForm="ngForm" (ngSubmit)="variantForm.valid && createVariant()">
+            <div class="fields">
+              <label><span>Variant code</span><input name="variantCode" [(ngModel)]="variantDraft.code" required maxlength="80" [disabled]="busy() || unknownCreate()?.resource === 'variant'" /></label>
+              <label><span>Name</span><input name="variantName" [(ngModel)]="variantDraft.name" required maxlength="200" [disabled]="busy() || unknownCreate()?.resource === 'variant'" /></label>
+              <label class="field-wide"><span>Description</span><textarea name="variantDescription" [(ngModel)]="variantDraft.description" maxlength="4000" rows="2" [disabled]="busy() || unknownCreate()?.resource === 'variant'"></textarea></label>
+            </div>
+            <nexa-button type="submit" [disabled]="busy() || variantForm.invalid || !canManageProducts || unknownCreate()?.resource === 'variant'">Create variant</nexa-button>
+          </form>
+        }
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variant</th><th>Status</th><th>SKUs</th></tr></thead>
+            <tbody>
+              @for (variant of variants(); track variant.id) {
+                <tr><td><strong>{{ variant.name }}</strong><small>{{ variant.code }}</small></td><td>{{ variant.status }}</td><td>{{ variant.skuCount }}</td></tr>
+              } @empty {
+                <tr><td colspan="3">No variants found for this family.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </nexa-surface>
+
+      <nexa-surface>
+        <div class="section-heading" #skuSection tabindex="-1">
+          <div>
+            <h2>SKU y presentación</h2>
+            <p>Registra el código y la unidad con los que se venderá esta presentación.</p>
+          </div>
+        </div>
+        @if (canManageProducts) {
+          <form #skuForm="ngForm" (ngSubmit)="skuForm.valid && createSku()">
+            <div class="fields">
+              <label><span>Código SKU</span><input name="skuCode" [(ngModel)]="skuDraft.skuCode" required maxlength="80" [disabled]="busy() || unknownCreate()?.resource === 'sku'" /></label>
+              @if (variants().length) {
+                <label><span>Variante</span>
+                  <select name="skuVariant" [(ngModel)]="skuDraft.variantId" [disabled]="busy() || unknownCreate()?.resource === 'sku'">
+                    <option [ngValue]="null">Sin variante</option>
+                    @for (variant of variants(); track variant.id) {
+                      <option [ngValue]="variant.id">{{ variant.name }}</option>
+                    }
+                  </select>
+                </label>
+              }
+              <label><span>GTIN (optional)</span><input name="skuGtin" [(ngModel)]="skuDraft.gtin" inputmode="numeric" pattern="[0-9]{8,14}" maxlength="14" [disabled]="busy() || unknownCreate()?.resource === 'sku'" /></label>
+              <label><span>Presentación</span><input name="skuPresentation" [(ngModel)]="skuDraft.presentation" maxlength="160" [disabled]="busy() || unknownCreate()?.resource === 'sku'" /></label>
+              <label><span>Tipo de empaque</span><input name="skuPackaging" [(ngModel)]="skuDraft.packagingType" maxlength="64" [disabled]="busy() || unknownCreate()?.resource === 'sku'" /></label>
+              <label><span>Unidad de medida</span><input name="skuUnit" [(ngModel)]="skuDraft.unitOfMeasure" maxlength="32" [disabled]="busy() || unknownCreate()?.resource === 'sku'" /></label>
+              <label><span>Pack quantity</span><input type="number" name="skuPackQuantity" [(ngModel)]="skuDraft.packQuantity" min="0.0001" step="any" [disabled]="busy() || unknownCreate()?.resource === 'sku'" /></label>
+              <label><span>Net weight</span><input type="number" name="skuNetWeight" [(ngModel)]="skuDraft.netWeight" min="0.0001" step="any" [disabled]="busy() || unknownCreate()?.resource === 'sku'" /></label>
+              <label><span>Gross weight</span><input type="number" name="skuGrossWeight" [(ngModel)]="skuDraft.grossWeight" min="0.0001" step="any" [disabled]="busy() || unknownCreate()?.resource === 'sku'" /></label>
+              <label><span>Minimum temperature</span><input type="number" name="skuTemperatureMin" [(ngModel)]="skuDraft.temperatureMin" step="any" [disabled]="busy() || unknownCreate()?.resource === 'sku'" /></label>
+              <label><span>Maximum temperature</span><input type="number" name="skuTemperatureMax" [(ngModel)]="skuDraft.temperatureMax" step="any" [disabled]="busy() || unknownCreate()?.resource === 'sku'" /></label>
+              <label><span>Shelf life (days)</span><input type="number" name="skuShelfLife" [(ngModel)]="skuDraft.shelfLifeDays" min="0" step="1" required [disabled]="busy() || unknownCreate()?.resource === 'sku'" /></label>
+              <label><span>Minimum remaining shelf life (days)</span><input type="number" name="skuMinShelfLife" [(ngModel)]="skuDraft.minimumRemainingShelfLifeDays" min="0" step="1" required [disabled]="busy() || unknownCreate()?.resource === 'sku'" /></label>
+              <label><span>Tax category</span><input name="skuTaxCategory" [(ngModel)]="skuDraft.taxCategory" maxlength="64" [disabled]="busy() || unknownCreate()?.resource === 'sku'" /></label>
+              <label class="check-field"><input type="checkbox" name="skuLotTracking" [(ngModel)]="skuDraft.lotTrackingRequired" [disabled]="busy() || unknownCreate()?.resource === 'sku'" /><span>Lot tracking required</span></label>
+              <label class="check-field"><input type="checkbox" name="skuExpiryTracking" [(ngModel)]="skuDraft.expiryTrackingRequired" [disabled]="busy() || unknownCreate()?.resource === 'sku'" /><span>Expiry tracking required</span></label>
+            </div>
+            <nexa-button type="submit" [disabled]="busy() || skuForm.invalid || unknownCreate()?.resource === 'sku'">Guardar SKU</nexa-button>
+          </form>
+        }
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>SKU</th><th>Pack</th><th>Status</th><th>Price</th><th>Actions</th></tr></thead>
+            <tbody>
+              @for (sku of skus(); track sku.id) {
+                <tr [class.selected-row]="selectedSku()?.id === sku.id">
+                  <td><strong>{{ sku.skuCode }}</strong><small>{{ sku.variantName || sku.presentation || 'Sin presentación' }}</small></td>
+                  <td>{{ sku.packQuantity ?? "—" }} {{ sku.unitOfMeasure || "" }}</td>
+                  <td>{{ sku.status }}</td>
+                  <td>@if (sku.currentPrice; as currentPrice) { {{ currentPrice.amount | number: "1.2-2" }} {{ currentPrice.currency }} } @else { — }</td>
+                  <td class="row-actions">
+                    <nexa-button variant="secondary" [disabled]="busy()" (click)="selectSku(sku)">{{ canManagePrices ? 'Manage price' : 'View prices' }}</nexa-button>
+                    @if (canManageProducts && sku.status !== 'ARCHIVED' && sku.status !== 'DISCONTINUED') {
+                      <nexa-button variant="quiet" [disabled]="busy()" (click)="toggleSku(sku)">{{ sku.status === 'ACTIVE' ? 'Deactivate' : 'Activate' }}</nexa-button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5">No SKUs found for this family.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </nexa-surface>
+      </div>
+      @if (canManageProducts) {
+        <section #photoSection tabindex="-1" aria-labelledby="family-gallery-title">
+          <nexa-surface>
+            <platform-family-gallery [familyId]="family.id" />
+          </nexa-surface>
+        </section>
+      }
+    </section>
+  }
+
+  @if (selectedSku(); as sku) {
+    <nexa-surface>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">{{ sku.skuCode }}</p>
+          <h2>Price records</h2>
+          @if (canManagePrices) {
+            <p>Create a price with an ISO 4217 currency code and an optional validity window.</p>
+          }
+        </div>
+      </div>
+      @if (canManagePrices) {
+        <form #priceForm="ngForm" (ngSubmit)="priceForm.valid && createPrice()">
+          <div class="fields">
+            <label><span>Amount</span><input type="number" name="priceAmount" [(ngModel)]="priceDraft.amount" min="0" step="0.01" required /></label>
+            <label><span>Currency</span><input name="priceCurrency" [(ngModel)]="priceDraft.currency" minlength="3" maxlength="3" pattern="[A-Za-z]{3}" required /></label>
+            <label><span>Valid from (optional)</span><input type="datetime-local" name="priceValidFrom" [(ngModel)]="priceDraft.validFrom" /></label>
+            <label><span>Valid until (optional)</span><input type="datetime-local" name="priceValidUntil" [(ngModel)]="priceDraft.validUntil" /></label>
+            <label><span>Source code (optional)</span><input name="priceSourceCode" [(ngModel)]="priceDraft.sourceCode" maxlength="80" /></label>
+            <label><span>Source description (optional)</span><input name="priceSourceDescription" [(ngModel)]="priceDraft.sourceDescription" maxlength="255" /></label>
+          </div>
+          <nexa-button type="submit" [disabled]="busy() || priceForm.invalid || !canManagePrices">Add price</nexa-button>
+        </form>
+      }
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Amount</th><th>Valid from</th><th>Valid until</th><th>Source</th><th>Status</th></tr></thead>
+          <tbody>
+            @for (price of prices(); track price.id) {
+              <tr>
+                <td>{{ price.amount | number: "1.2-2" }} {{ price.currency }}</td>
+                <td>{{ price.validFrom | date: "medium" }}</td>
+                <td>{{ price.validUntil ? (price.validUntil | date: "medium") : "No end date" }}</td>
+                <td>{{ price.sourceCode || "—" }}{{ price.sourceDescription ? " · " + price.sourceDescription : "" }}</td>
+                <td>{{ price.cancelled ? "Cancelled" : "Recorded" }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5">No price records found for this SKU.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </nexa-surface>
+  }
+
+  @if (canManageProducts || canReadPromotions) {
+    <section class="management-grid" aria-label="Products and promotions">
+      @if (canManageProducts) {
+        <nexa-surface>
+          <h2>Registro por referencia de catálogo</h2>
+          <form #productForm="ngForm" (ngSubmit)="productForm.valid && registerProduct()">
+            <div class="fields">
+              <label>Catalog item ID <input name="productItemId" [(ngModel)]="productDraft.catalogItemId" required maxlength="64" /></label>
+              <label>Product code <input name="productCode" [(ngModel)]="productDraft.productCode" required maxlength="64" /></label>
+              <label>Product slug <input name="productSlug" [(ngModel)]="productDraft.slug" required maxlength="140" /></label>
+              <label>Product name <input name="productName" [(ngModel)]="productDraft.name" required maxlength="200" /></label>
+              <label>Product category
+                <select name="productCategory" [(ngModel)]="productDraft.categoryId" required>
+                  <option value="">Choose category</option>
+                  @for (category of activeCategoryLookups(); track category.id) {
+                    <option [value]="category.id">{{ category.name }}</option>
+                  }
+                </select>
+              </label>
+              <label>Product brand
+                <select name="productBrand" [(ngModel)]="productDraft.brandId" required>
+                  <option value="">Choose brand</option>
+                  @for (brand of activeBrandLookups(); track brand.id) {
+                    <option [value]="brand.id">{{ brand.name }}</option>
+                  }
+                </select>
+              </label>
+              <label>Storage temperature
+                <select name="productStorage" [(ngModel)]="productDraft.storageTemperature" required>
+                  <option value="AMBIENT">Ambient</option>
+                  <option value="REFRIGERATED">Refrigerated</option>
+                  <option value="FROZEN">Frozen</option>
+                </select>
+              </label>
+              <label>Presentation <input name="productPresentation" [(ngModel)]="productDraft.presentation" required maxlength="160" /></label>
+              <label>Unit of measure <input name="productUnit" [(ngModel)]="productDraft.unitOfMeasure" required maxlength="32" /></label>
+              <label class="field-wide">Product description
+                <textarea name="productDescription" [(ngModel)]="productDraft.description" required maxlength="4000" rows="2"></textarea>
+              </label>
+            </div>
+            <nexa-button type="submit" [disabled]="busy() || productForm.valid !== true">Register draft product</nexa-button>
+          </form>
+          <form class="toolbar" (ngSubmit)="loadProducts()">
+            <label>Find products <input name="productSearch" [(ngModel)]="productSearch" /></label>
+            <nexa-button type="submit" variant="secondary" [disabled]="busy()">Search products</nexa-button>
+          </form>
+          @if (products(); as page) {
+            <ul aria-label="Registered products">
+              @for (product of page.items; track product.id) {
+                <li>{{ product.name }} · {{ product.productCode }} · {{ product.status }}</li>
+              } @empty {
+                <li>No products found.</li>
+              }
+            </ul>
+            <div class="toolbar">
+              <nexa-button variant="quiet" [disabled]="busy() || page.page === 0" (click)="loadProducts(page.page - 1)">Previous products</nexa-button>
+              <nexa-button variant="quiet" [disabled]="busy() || (page.page + 1) * page.size >= page.total" (click)="loadProducts(page.page + 1)">Next products</nexa-button>
+            </div>
+          }
+        </nexa-surface>
+      }
+
+      @if (canReadPromotions) {
+        <nexa-surface>
+          <h2>Promotions</h2>
+          @if (canManagePromotions) {
+            <form #promotionForm="ngForm" (ngSubmit)="promotionForm.valid && createPromotion()">
+              <div class="fields">
+                <label>Promotion slug <input name="promotionSlug" [(ngModel)]="promotionDraft.slug" required maxlength="140" /></label>
+                <label>Promotion name <input name="promotionName" [(ngModel)]="promotionDraft.name" required maxlength="200" /></label>
+                <label>Promotion category
+                  <select name="promotionCategory" [(ngModel)]="promotionDraft.categoryId" required>
+                    <option value="">Choose category</option>
+                    @for (category of activeCategoryLookups(); track category.id) {
+                      <option [value]="category.id">{{ category.name }}</option>
+                    }
+                  </select>
+                </label>
+                <label>Discount (%) <input type="number" name="promotionDiscount" [(ngModel)]="promotionDraft.discountValue" required min="0.01" max="100" step="0.01" /></label>
+                <label>Minimum quantity <input type="number" name="promotionQuantity" [(ngModel)]="promotionDraft.minimumQuantity" required min="0.001" step="0.001" /></label>
+                <label>Starts at (local time, optional) <input type="datetime-local" name="promotionStarts" [(ngModel)]="promotionDraft.startsAt" /></label>
+                <label>Ends at (local time, optional) <input type="datetime-local" name="promotionEnds" [(ngModel)]="promotionDraft.endsAt" /></label>
+              </div>
+              <nexa-button type="submit" [disabled]="busy() || promotionForm.valid !== true">Create draft promotion</nexa-button>
+            </form>
+          }
+          @if (promotions(); as page) {
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col">Promotion</th><th scope="col">Discount</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                  @for (promotion of page.items; track promotion.id) {
+                    <tr>
+                      <td><strong>{{ promotion.name }}</strong><small>{{ promotion.slug }}</small></td>
+                      <td>{{ promotion.discountValue }}{{ promotion.discountType === "PERCENTAGE" ? "%" : " " + promotion.currency }}</td>
+                      <td>{{ promotion.status }}</td>
+                      <td class="row-actions">
+                        @if (canManagePromotions) {
+                          @if (promotion.status === "DRAFT" || promotion.status === "SCHEDULED") {
+                            <nexa-button variant="secondary" [disabled]="busy()" (click)="transitionPromotion(promotion, 'activations')">Activate</nexa-button>
+                          }
+                          @if (promotion.status === "DRAFT") {
+                            <nexa-button variant="quiet" [disabled]="busy()" (click)="transitionPromotion(promotion, 'schedules')">Schedule</nexa-button>
+                          }
+                          @if (promotion.status === "ACTIVE") {
+                            <nexa-button variant="quiet" [disabled]="busy()" (click)="transitionPromotion(promotion, 'pauses')">Pause</nexa-button>
+                          }
+                          @if (promotion.status === "PAUSED") {
+                            <nexa-button variant="secondary" [disabled]="busy()" (click)="transitionPromotion(promotion, 'resumptions')">Resume</nexa-button>
+                          }
+                        }
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="4">No promotions found.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="toolbar">
+              <nexa-button variant="quiet" [disabled]="busy() || page.page === 0" (click)="loadPromotions(page.page - 1)">Previous promotions</nexa-button>
+              <nexa-button variant="quiet" [disabled]="busy() || (page.page + 1) * page.size >= page.total" (click)="loadPromotions(page.page + 1)">Next promotions</nexa-button>
+            </div>
+          }
+        </nexa-surface>
+      }
+    </section>
+  }
+
+  <section class="management-grid" aria-label="Catalog taxonomy">
+    <nexa-surface>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Foundation</p>
+          <h2>Categories / types</h2>
+          <p>Categories organize product families in the catalog.</p>
+        </div>
+        <label class="compact-field">
+          <span>Find a category</span>
+          <input
+            name="categoryLookupSearch"
+            [(ngModel)]="categoryLookupSearch"
+            (keyup.enter)="searchLookups('categories')"
+          />
+        </label>
+      </div>
+      <div class="toolbar">
+        <nexa-button
+          variant="secondary"
+          [disabled]="busy()"
+          (click)="searchLookups('categories')"
+        >
+          Search categories
+        </nexa-button>
+      </div>
+
+      @if (canManageTaxonomy) {
+        <form #categoryForm="ngForm" (ngSubmit)="categoryForm.valid && createCategory()">
+          <div class="fields">
+            <label>
+              <span>Slug</span>
+              <input name="categorySlug" [(ngModel)]="categoryDraft.slug" required maxlength="100" />
+            </label>
+            <label>
+              <span>Name</span>
+              <input name="categoryName" [(ngModel)]="categoryDraft.name" required maxlength="160" />
+            </label>
+            <label>
+              <span>Parent category / type (optional)</span>
+              <select name="categoryParent" [(ngModel)]="categoryDraft.parentId">
+                <option [ngValue]="null">No parent</option>
+                @for (category of categoryLookups(); track category.id) {
+                  <option [value]="category.id">{{ category.name }}</option>
+                }
+              </select>
+            </label>
+            <label class="field-wide">
+              <span>Description</span>
+              <textarea name="categoryDescription" [(ngModel)]="categoryDraft.description" maxlength="2000" rows="2"></textarea>
+            </label>
+          </div>
+          <nexa-button type="submit" [disabled]="busy() || categoryForm.invalid || !canManageTaxonomy">
+            Create category
+          </nexa-button>
+        </form>
+      }
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Category</th><th>Parent</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            @for (category of categories(); track category.id) {
+              <tr>
+                <td><strong>{{ category.name }}</strong><small>{{ category.slug }}</small></td>
+                <td>{{ category.parentId || "—" }}</td>
+                <td>{{ category.status }}</td>
+                <td class="row-actions">
+                  @if (canManageTaxonomy) {
+                    <nexa-button variant="quiet" [disabled]="busy()" (click)="editCategory(category)">Edit</nexa-button>
+                    @if (category.status === "ACTIVE") {
+                      <nexa-button variant="quiet" [disabled]="busy()" (click)="toggleCategory(category)">Deactivate</nexa-button>
+                    } @else if (category.status !== "ARCHIVED") {
+                      <nexa-button variant="quiet" [disabled]="busy()" (click)="toggleCategory(category)">Activate</nexa-button>
+                    }
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4">No categories found in this server page.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (categoryListPage(); as page) {
+        @if (page.total > page.size) {
+          <div class="toolbar" aria-label="Category pages">
+            <nexa-button variant="secondary" [disabled]="busy() || page.page === 0" (click)="changeTaxonomyPage('categories', -1)">Previous</nexa-button>
+            <span>Page {{ page.page + 1 }} · {{ page.total }} categories</span>
+            <nexa-button variant="secondary" [disabled]="busy() || (page.page + 1) * page.size >= page.total" (click)="changeTaxonomyPage('categories', 1)">Next</nexa-button>
+          </div>
+        }
+      }
+    </nexa-surface>
+
+    <nexa-surface>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Foundation</p>
+          <h2>Brands</h2>
+          <p>Brands are selected when a product family is created.</p>
+        </div>
+        <label class="compact-field">
+          <span>Find a brand</span>
+          <input
+            name="brandLookupSearch"
+            [(ngModel)]="brandLookupSearch"
+            (keyup.enter)="searchLookups('brands')"
+          />
+        </label>
+      </div>
+      <div class="toolbar">
+        <nexa-button
+          variant="secondary"
+          [disabled]="busy()"
+          (click)="searchLookups('brands')"
+        >
+          Search brands
+        </nexa-button>
+      </div>
+
+      @if (canManageTaxonomy) {
+        <form #brandForm="ngForm" (ngSubmit)="brandForm.valid && createBrand()">
+          <div class="fields">
+            <label>
+              <span>Slug</span>
+              <input name="brandSlug" [(ngModel)]="brandDraft.slug" required maxlength="100" />
+            </label>
+            <label>
+              <span>Name</span>
+              <input name="brandName" [(ngModel)]="brandDraft.name" required maxlength="160" />
+            </label>
+            <label class="field-wide">
+              <span>Description</span>
+              <textarea name="brandDescription" [(ngModel)]="brandDraft.description" maxlength="2000" rows="2"></textarea>
+            </label>
+          </div>
+          <nexa-button type="submit" [disabled]="busy() || brandForm.invalid || !canManageTaxonomy">
+            Create brand
+          </nexa-button>
+        </form>
+      }
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Brand</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            @for (brand of brands(); track brand.id) {
+              <tr>
+                <td><strong>{{ brand.name }}</strong><small>{{ brand.slug }}</small></td>
+                <td>{{ brand.status }}</td>
+                <td class="row-actions">
+                  @if (canManageTaxonomy) {
+                    <nexa-button variant="quiet" [disabled]="busy()" (click)="editBrand(brand)">Edit</nexa-button>
+                    @if (brand.status === "ACTIVE") {
+                      <nexa-button variant="quiet" [disabled]="busy()" (click)="toggleBrand(brand)">Deactivate</nexa-button>
+                    } @else if (brand.status !== "ARCHIVED") {
+                      <nexa-button variant="quiet" [disabled]="busy()" (click)="toggleBrand(brand)">Activate</nexa-button>
+                    }
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="3">No brands found in this server page.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (brandListPage(); as page) {
+        @if (page.total > page.size) {
+          <div class="toolbar" aria-label="Brand pages">
+            <nexa-button variant="secondary" [disabled]="busy() || page.page === 0" (click)="changeTaxonomyPage('brands', -1)">Previous</nexa-button>
+            <span>Page {{ page.page + 1 }} · {{ page.total }} brands</span>
+            <nexa-button variant="secondary" [disabled]="busy() || (page.page + 1) * page.size >= page.total" (click)="changeTaxonomyPage('brands', 1)">Next</nexa-button>
+          </div>
+        }
+      }
+    </nexa-surface>
+  </section>
+
+  @if (canManageTaxonomy && taxonomyEditor(); as editor) {
+    <nexa-surface class="editor-panel">
+      <h2>Edit {{ editor.kind }}</h2>
+      @if (editor.kind === "category") {
+        <form #categoryEditForm="ngForm" (ngSubmit)="categoryEditForm.valid && saveTaxonomyEdit()">
+          <div class="fields">
+            <label><span>Slug</span><input [name]="'editCategorySlug-' + editor.value.id" [(ngModel)]="editor.draft.slug" required maxlength="100" /></label>
+            <label><span>Name</span><input [name]="'editCategoryName-' + editor.value.id" [(ngModel)]="editor.draft.name" required maxlength="160" /></label>
+            <label>
+              <span>Parent category</span>
+              <select [name]="'editCategoryParent-' + editor.value.id" [(ngModel)]="editor.draft.parentId">
+                <option [ngValue]="null">No parent</option>
+                @for (category of categoryLookups(); track category.id) {
+                  <option [value]="category.id">{{ category.name }}</option>
+                }
+              </select>
+            </label>
+            <label class="field-wide"><span>Description</span><textarea [name]="'editCategoryDescription-' + editor.value.id" [(ngModel)]="editor.draft.description" maxlength="2000" rows="2"></textarea></label>
+          </div>
+          <div class="toolbar">
+            <nexa-button type="submit" [disabled]="busy() || categoryEditForm.invalid !== false">Save category</nexa-button>
+            <nexa-button variant="quiet" [disabled]="busy()" (click)="cancelTaxonomyEdit()">Cancel</nexa-button>
+          </div>
+        </form>
+      } @else {
+        <form #brandEditForm="ngForm" (ngSubmit)="brandEditForm.valid && saveTaxonomyEdit()">
+          <div class="fields">
+            <label><span>Slug</span><input [name]="'editBrandSlug-' + editor.value.id" [(ngModel)]="editor.draft.slug" required maxlength="100" /></label>
+            <label><span>Name</span><input [name]="'editBrandName-' + editor.value.id" [(ngModel)]="editor.draft.name" required maxlength="160" /></label>
+            <label class="field-wide"><span>Description</span><textarea [name]="'editBrandDescription-' + editor.value.id" [(ngModel)]="editor.draft.description" maxlength="2000" rows="2"></textarea></label>
+          </div>
+          <div class="toolbar">
+            <nexa-button type="submit" [disabled]="busy() || brandEditForm.invalid !== false">Save brand</nexa-button>
+            <nexa-button variant="quiet" [disabled]="busy()" (click)="cancelTaxonomyEdit()">Cancel</nexa-button>
+          </div>
+        </form>
+      }
+    </nexa-surface>
+  }
+</section>

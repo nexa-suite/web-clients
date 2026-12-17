@@ -1,0 +1,205 @@
+<main id="main-content" class="operations-access" tabindex="-1">
+  <section class="operations-split" aria-label="Platform sign in">
+    <aside class="operations-canopy" aria-label="Nexa Operations">
+      <div class="operations-canopy__inner">
+        <header class="operations-brand">
+          <nexa-logo variant="inverse" alt="Nexa" />
+          <span class="operations-brand__surface">Operations</span>
+        </header>
+
+        <div class="operations-canopy__story">
+          <p class="operations-canopy__headline" lang="es">Empieza tu jornada con claridad</p>
+          <p class="operations-canopy__copy" lang="es">Gestiona la distribución de tu empresa desde tu espacio de trabajo.</p>
+          <ul class="operations-canopy__areas" aria-label="Áreas de Operations" lang="es">
+            <li><i class="pi pi-box" aria-hidden="true"></i>Catálogo</li>
+            <li><i class="pi pi-database" aria-hidden="true"></i>Inventario</li>
+            <li><i class="pi pi-receipt" aria-hidden="true"></i>Pedidos</li>
+            <li><i class="pi pi-truck" aria-hidden="true"></i>Despacho</li>
+          </ul>
+        </div>
+
+        <footer class="operations-canopy__footer">
+          <ul class="operations-pillars" aria-label="Acceso al espacio de trabajo" lang="es">
+            <li><i class="pi pi-shield" aria-hidden="true"></i>Acceso según tu rol</li>
+            <li><i class="pi pi-lock" aria-hidden="true"></i>Datos de tu empresa</li>
+          </ul>
+        </footer>
+      </div>
+
+      <svg
+        class="operations-canopy__wave"
+        viewBox="0 0 1440 96"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M0,44 C216,74 504,90 734,68 C1008,42 1110,8 1440,40 L1440,96 L0,96 Z"
+        ></path>
+      </svg>
+    </aside>
+
+    <section class="operations-surface" aria-labelledby="sign-in-heading">
+      <div class="operations-surface__inner">
+        <form class="auth-form" (submit)="signIn($event)" novalidate>
+          <header class="auth-form__header">
+            <p class="auth-eyebrow">NEXA OPERATIONS</p>
+            <h1 id="sign-in-heading">Sign in to your workspace</h1>
+            <p class="auth-notice">
+              Verify your organization workspace first, then continue with your work identity.
+            </p>
+          </header>
+
+          <div class="auth-step-group">
+            <nexa-text-field
+              #workspaceField
+              [id]="'workspace-slug'"
+              label="Workspace slug"
+              leadingIcon="pi-building"
+              placeholder="your-workspace"
+              helper="Use the workspace slug supplied by your organization."
+              [value]="workspaceSlug()"
+              [error]="workspaceError()"
+              [required]="true"
+              [disabled]="previewing() || signingIn()"
+              (valueChange)="setWorkspaceSlug($event)"
+            />
+
+            @if (!canSignIn()) {
+              <nexa-button
+                type="submit"
+                variant="secondary"
+                [fullWidth]="true"
+                [loading]="previewing()"
+                [disabled]="signingIn() || previewing()"
+                data-testid="workspace-preview-submit"
+              >
+                Preview workspace
+              </nexa-button>
+            }
+          </div>
+
+          @if (preview(); as workspacePreview) {
+            @if (workspacePreview.recognized && workspacePreview.loginAvailable) {
+              <aside
+                class="workspace-preview"
+                aria-label="Workspace preview"
+                data-testid="workspace-preview"
+              >
+                <div class="workspace-preview__heading">
+                  <div class="workspace-preview__body">
+                    <strong>{{ workspacePreview.displayName || workspaceSlug() }}</strong>
+                    @if (workspacePreview.workspaceUrl) {
+                      <span class="workspace-preview__url">{{ workspacePreview.workspaceUrl }}</span>
+                    }
+                  </div>
+                  <nexa-status-chip tone="success" emphasis="standard">Available</nexa-status-chip>
+                </div>
+                <div class="workspace-preview__actions">
+                  <button
+                    type="button"
+                    class="workspace-preview__switch"
+                    [disabled]="signingIn() || previewing()"
+                    (click)="resetWorkspacePreview()"
+                  >
+                    Check another workspace
+                  </button>
+                </div>
+              </aside>
+
+              <div class="auth-credentials" data-testid="credentials-section">
+                <nexa-text-field
+                  #identityField
+                  [id]="'identifier'"
+                  label="Work email or user ID"
+                  leadingIcon="pi-envelope"
+                  placeholder="name@company.com"
+                  autoComplete="username"
+                  [value]="identifier()"
+                  [required]="true"
+                  [disabled]="signingIn()"
+                  (valueChange)="identifier.set($event)"
+                />
+                <nexa-text-field
+                  [id]="'password'"
+                  label="Password"
+                  leadingIcon="pi-lock"
+                  type="password"
+                  autoComplete="current-password"
+                  [value]="password()"
+                  [required]="true"
+                  [disabled]="signingIn()"
+                  (valueChange)="password.set($event)"
+                />
+
+                <div class="auth-inline-utility">
+                  <a class="recovery-link" routerLink="/forgot-password">Forgot your password?</a>
+                </div>
+
+                <nexa-button
+                  type="submit"
+                  [fullWidth]="true"
+                  [loading]="signingIn()"
+                  [disabled]="!canSignIn() || previewing()"
+                  data-testid="sign-in-submit"
+                >
+                  Sign in
+                </nexa-button>
+              </div>
+            } @else {
+              <aside
+                class="workspace-unavailable"
+                role="status"
+                data-testid="workspace-preview-unavailable"
+              >
+                <div class="workspace-unavailable__heading">
+                  <strong>Workspace sign in is unavailable</strong>
+                  <nexa-status-chip tone="warning" emphasis="standard">Unavailable</nexa-status-chip>
+                </div>
+                <small>
+                  The API did not return an available Platform sign-in context for this workspace slug.
+                </small>
+              </aside>
+            }
+          }
+
+          @if (requestError(); as message) {
+            <p class="form-error" role="alert">{{ message }}</p>
+          }
+
+          <p class="form-status" role="status" aria-live="polite">
+            {{ requestError() ? '' : statusMessage() }}
+          </p>
+
+          @if (!canSignIn()) {
+            <div class="auth-utility-row">
+              <a class="recovery-link" routerLink="/forgot-password">Forgot your password?</a>
+            </div>
+          }
+        </form>
+
+        <section
+          class="register-callout"
+          lang="es"
+          aria-labelledby="register-callout-heading"
+          data-testid="register-company-callout"
+        >
+          <div class="register-callout__copy">
+            <p class="proof-label">ALTA DE EMPRESA</p>
+            <h2 id="register-callout-heading">¿Tu organización aún no tiene espacio?</h2>
+            <p>
+              Prepara los datos de tu empresa y solicita su activación. El envío no otorga acceso
+              inmediato hasta la validación de Nexa.
+            </p>
+          </div>
+          <a
+            class="register-callout__action"
+            routerLink="/register"
+            data-testid="register-company-action"
+          >
+            Registrar empresa
+          </a>
+        </section>
+      </div>
+    </section>
+  </section>
+</main>

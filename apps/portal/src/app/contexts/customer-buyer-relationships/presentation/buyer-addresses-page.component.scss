@@ -1,0 +1,45 @@
+.address-book,
+.address-list,
+.card,
+fieldset,
+label {
+  display: grid;
+  gap: var(--nexa-space-3);
+}
+
+.address-book { max-inline-size: 56rem; }
+.address-list { list-style: none; padding: 0; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--nexa-space-3); }
+header { justify-content: space-between; }
+h1, h2, p, ul { margin: 0; }
+h1 { margin-block-start: var(--nexa-space-2); }
+h2 { font-size: var(--nexa-font-size-lg); }
+.card {
+  padding: var(--nexa-space-4);
+  border: 1px solid var(--nexa-color-border-default);
+  border-radius: var(--nexa-radius-control);
+  background: var(--nexa-surface-card);
+  overflow-wrap: anywhere;
+}
+fieldset { min-inline-size: 0; border: 0; padding: 0; margin: 0; }
+label { gap: var(--nexa-space-2); }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--nexa-space-3); }
+.geography { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+input, select, textarea {
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  padding: var(--nexa-space-2);
+  border: 1px solid var(--nexa-color-border-default);
+  border-radius: var(--nexa-radius-control);
+  background: var(--nexa-surface-card);
+  color: inherit;
+  font: inherit;
+}
+textarea { resize: vertical; }
+.muted, .default { color: var(--nexa-color-text-secondary); }
+.default { font-size: var(--nexa-font-size-sm); }
+[role="alert"] { color: var(--nexa-color-danger-text); }
+
+@media (max-width: 42rem) {
+  .fields { grid-template-columns: 1fr; }
+}
