@@ -119,8 +119,8 @@ jobs:
           API_CANDIDATE_SHA: ${{ inputs.api_sha }}
           RUN_EVENT: ${{ github.event_name }}
         run: |
-          # API PR #128 supplies the Buyer delivery policy for baseline runs.
-          api_sha=b8d8bd0574c95631d472380804c1d1e4e33de62a
+          # Pin the published 1.0.0-rc.1 API migration candidate for baseline runs.
+          api_sha=0d074d224591c890593081c56299c9dc7899fb2c
           if [[ "$RUN_EVENT" == workflow_dispatch ]]; then
             api_sha="$API_CANDIDATE_SHA"
           fi
