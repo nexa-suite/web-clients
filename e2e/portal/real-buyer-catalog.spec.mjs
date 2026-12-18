@@ -127,17 +127,17 @@ test("uses server Buyer eligibility, commercial catalog facts, and cookie-backed
   await expect(page.getByTestId("portal-catalog-detail-heading")).toHaveText(
     item.itemName,
   );
-  const fact = (label) =>
+  const fact = (container, label) =>
     page
-      .locator(".commercial-facts > div")
+      .locator(`${container} > div`)
       .filter({ has: page.getByText(label, { exact: true }) })
       .locator("dd");
-  await expect(fact("Current offer price")).toHaveText(
+  await expect(fact(".detail-offer", "Precio vigente")).toHaveText(
     item.currentOfferPrice
       ? `${item.currentOfferPrice.currency} ${item.currentOfferPrice.amount}`
       : "Unavailable",
   );
-  await expect(fact("Sellable availability")).toHaveText(
+  await expect(fact(".commercial-facts", "Sellable availability")).toHaveText(
     item.sellableAvailability === null ||
       item.sellableAvailability === undefined
       ? "Unavailable"
@@ -149,7 +149,7 @@ test("uses server Buyer eligibility, commercial catalog facts, and cookie-backed
     LOW: "Low availability",
     OUT_OF_STOCK: "Out of stock",
   };
-  await expect(fact("Availability status")).toHaveText(
+  await expect(fact(".detail-offer", "Disponibilidad")).toHaveText(
     availabilityLabels[availabilityStatus] ?? availabilityStatus,
   );
 
