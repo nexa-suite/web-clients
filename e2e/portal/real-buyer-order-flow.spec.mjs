@@ -145,9 +145,11 @@ async function signInPlatformAccount(page, credentials, onContextSelected) {
   expect(session.status).toBe(200);
   await expect.poll(() => new URL(page.url()).pathname).toBe('/');
   await expect(page.getByRole('heading', { name: 'Active business context' })).toBeVisible();
-  const membership = page.getByLabel('Eligible business context');
+  const membership = page.getByTestId('eligible-context-select');
+  const expectedMembership = session.body.membership?.membershipId;
+  expect(expectedMembership).toBeTruthy();
   await expect(membership).toBeVisible();
-  expect(await membership.inputValue()).toBeTruthy();
+  await expect(membership).toHaveValue(expectedMembership);
   const selectedContext = waitForApiResponse(page, 'POST', '/me/access-context-selections');
   const selectedSession = waitForApiResponse(page, 'GET', '/session');
   const selectionButton = page.getByTestId('select-access-context-button').getByRole('button');
