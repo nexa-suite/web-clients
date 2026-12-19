@@ -25,8 +25,9 @@ export async function signIn(page, { workspace, identifier, password, portal = f
     // Read the real API body before returning it to Angular, whose session
     // restoration can immediately navigate away and discard the response.
     const upstream = await route.fetch();
-    current = await upstream.json();
+    const body = await upstream.json();
     await route.fulfill({ response: upstream });
+    current = body;
   };
 
   try {
@@ -37,28 +38,28 @@ export async function signIn(page, { workspace, identifier, password, portal = f
     }
     await page.route(sessionPath, captureSession);
     const sessionResponse = apiResponse(page, '/session');
-    const [result] = await Promise.all([
-      apiResponse(page, '/authentication/browser-identity-sign-in', 'POST').then(async (response) => {
-        expect(response.status()).toBe(200);
-        return response.json();
-      }),
+    const [authenticated] = await Promise.all([
+      apiResponse(page, '/authentication/browser-identity-sign-in', 'POST'),
       portal
         ? page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
         : page.getByTestId('sign-in-submit').getByRole('button').click(),
     ]);
-    if (result.outcome === 'CONTEXT_SELECTION_REQUIRED') {
-      const option = page.locator(`[data-testid="${portal ? 'buyer-access-context' : 'platform-access-context'}"][data-workspace-slug=${JSON.stringify(workspace)}]`);
+    expect(authenticated.status()).toBe(200);
+    const choices = page.getByTestId(portal ? 'buyer-access-context' : 'platform-access-context');
+    // Observe the actual workflow without reading an authentication response
+    // body which Chromium may already have evicted after navigation.
+    await expect.poll(async () => Boolean(current) || (await choices.count()) > 0).toBe(true);
+    if (!current) {
+      const option = choices.and(page.locator(`[data-workspace-slug=${JSON.stringify(workspace)}]`));
       const [selection] = await Promise.all([
         apiResponse(page, '/authentication/browser-access-context-selections', 'POST'),
         option.click(),
       ]);
       expect(selection.status()).toBe(200);
-    } else {
-      expect(result.outcome).toBe('SESSION_ESTABLISHED');
     }
     const session = await sessionResponse;
     expect(session.status()).toBe(200);
-    expect(current).toBeDefined();
+    await expect.poll(() => Boolean(current)).toBe(true);
     expect(current.surface).toBe(portal ? 'PORTAL' : 'PLATFORM');
     expect(current.workspace?.workspaceSlug).toBe(workspace);
     return current;
