@@ -211,6 +211,32 @@ describe('NexaAuthenticationApi', () => {
     request.flush({ accessContexts: [] });
   });
 
+  it('resolves browser identity without a workspace or previous bearer', () => {
+    TestBed.inject(NexaAccessTokenStore).set('previous-memory-token');
+    api.identitySignIn({ identifier: 'operator@example.test', password: 'synthetic-password' }).subscribe();
+    controller.expectOne('http://localhost:8080/api/v1/authentication/csrf').flush({ token: 'browser-csrf-token' });
+    const request = controller.expectOne('http://localhost:8080/api/v1/authentication/browser-identity-sign-in');
+    expect(request.request.body).toEqual({ identifier: 'operator@example.test', password: 'synthetic-password', surface: 'PLATFORM' });
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    expect(request.request.headers.get('X-Nexa-CSRF')).toBe('browser-csrf-token');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({ outcome: 'CONTEXT_SELECTION_REQUIRED', session: null, accessContexts: [] });
+  });
+
+  it('selects an initial browser context using only the surface and protected cookie transport', () => {
+    TestBed.inject(NexaAccessTokenStore).set('previous-memory-token');
+    api.selectInitialContext({ membershipId: 'membership-2' }).subscribe();
+    controller.expectOne('http://localhost:8080/api/v1/authentication/csrf').flush({ token: 'browser-csrf-token' });
+    const request = controller.expectOne('http://localhost:8080/api/v1/authentication/browser-access-context-selections');
+    expect(request.request.body).toEqual({ membershipId: 'membership-2' });
+    expect(request.request.headers.get('X-Nexa-Surface')).toBe('PLATFORM');
+    expect(request.request.headers.get('X-Nexa-CSRF')).toBe('browser-csrf-token');
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    expect(request.request.headers.has('X-Nexa-Context-Ticket')).toBe(false);
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({ accessToken: 'selected-memory-token' });
+  });
+
   it('selects browser context with bearer, surface and cookie rotation transport', () => {
     TestBed.inject(NexaAccessTokenStore).set('current-memory-token');
     api.selectAccessContext({ membershipId: 'membership-2' }).subscribe();

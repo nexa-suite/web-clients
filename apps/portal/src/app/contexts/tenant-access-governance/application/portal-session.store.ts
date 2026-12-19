@@ -7,6 +7,9 @@ import {
 import type {
   AccessContextResponse,
   AuthenticationResponse,
+  BrowserIdentitySignInResponse,
+  BrowserSignInResult,
+  IdentitySignInCredentials,
   SessionResponse,
   SignInRequest,
   WorkspacePreviewResponse,
@@ -183,41 +186,72 @@ export class PortalSessionStore {
     return request;
   }
 
-  signIn(
-    credentials: Omit<SignInRequest, "surface">,
+  signIn(credentials: Omit<SignInRequest, "surface">): Observable<SessionResponse> {
+    const request: SignInRequest = { ...credentials, surface: "PORTAL" };
+    return this.establishIdentitySession(() => this.authenticationApi.signIn(request));
+  }
+
+  identitySignIn(credentials: IdentitySignInCredentials): Observable<BrowserSignInResult> {
+    return this.authenticate(() => this.authenticationApi.identitySignIn(credentials));
+  }
+
+  selectInitialContext(membershipId: string): Observable<SessionResponse> {
+    return this.establishIdentitySession(() => this.authenticationApi.selectInitialContext({ membershipId }), membershipId);
+  }
+
+  private establishIdentitySession(
+    issue: () => Observable<AuthenticationResponse>,
+    expectedMembershipId?: string,
   ): Observable<SessionResponse> {
-    return defer((): Observable<SessionResponse> => {
+    return this.authenticate(() => issue().pipe(map((session): BrowserIdentitySignInResponse => ({
+      outcome: "SESSION_ESTABLISHED", session, accessContexts: [],
+    }))), expectedMembershipId).pipe(map((result) => {
+      if (result.outcome !== "SESSION_ESTABLISHED") throw new Error("A scoped session is required.");
+      return result.session;
+    }));
+  }
+
+  private authenticate(
+    issue: () => Observable<BrowserIdentitySignInResponse>,
+    expectedMembershipId?: string,
+  ): Observable<BrowserSignInResult> {
+    return defer((): Observable<BrowserSignInResult> => {
       const operationVersion = this.beginSessionMutation();
       if (operationVersion === null)
-        return this.sessionMutationError<SessionResponse>();
+        return this.sessionMutationError<BrowserSignInResult>();
 
-      const request: SignInRequest = { ...credentials, surface: "PORTAL" };
       this.accessTokens.clear();
       this.signOutError.set("");
       this.state.set({ status: "signing-in" });
 
-      return this.authenticationApi.signIn(request).pipe(
-        switchMap((response) =>
-          this.loadIssuedSession(response, operationVersion),
-        ),
-        map((session) => {
-          if (session === null)
-            throw new Error("The Portal sign-in was superseded.");
-          if (operationVersion === this.operationVersion) {
-            this.finishSessionMutation(operationVersion);
-            this.state.set({ status: "authenticated", session });
+      return issue().pipe(
+        switchMap((response): Observable<BrowserSignInResult> => {
+          if (operationVersion !== this.operationVersion)
+            throw new Error("The sign-in operation was superseded.");
+          if (response.outcome === "CONTEXT_SELECTION_REQUIRED") {
+            this.state.set({ status: "anonymous" });
+            return of({ outcome: response.outcome, accessContexts: response.accessContexts });
           }
-          return session;
+          if (response.outcome === "NO_WORK_CONTEXT") {
+            this.state.set({ status: "anonymous" });
+            return of({ outcome: response.outcome });
+          }
+          if (response.outcome !== "SESSION_ESTABLISHED" || !response.session)
+            throw new Error("The API did not establish a valid sign-in outcome.");
+          return this.loadIssuedSession(response.session, operationVersion).pipe(map((session) => {
+            if (!session || operationVersion !== this.operationVersion ||
+                (expectedMembershipId && session.membership?.membershipId !== expectedMembershipId))
+              throw new Error("The API did not establish the selected context.");
+            this.state.set({ status: "authenticated", session });
+            return { outcome: "SESSION_ESTABLISHED" as const, session };
+          }));
         }),
+        tap(() => this.finishSessionMutation(operationVersion)),
         catchError((error: unknown) => {
           if (operationVersion === this.operationVersion) {
             this.accessTokens.clear();
+            this.state.set(isUnauthenticated(error) ? { status: "anonymous" } : { status: "error", error });
             this.finishSessionMutation(operationVersion);
-            this.state.set(
-              isUnauthenticated(error)
-                ? { status: "anonymous" }
-                : { status: "error", error },
-            );
           }
           return throwError(() => error);
         }),

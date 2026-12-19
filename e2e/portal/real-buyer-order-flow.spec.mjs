@@ -8,8 +8,7 @@ import {
 } from '../../tooling/playwright/local-environment.mjs';
 
 import {
-  chooseBuyerAccessContext,
-  fillBuyerSignIn,
+  signIn,
 } from '../../tooling/playwright/disposable-session.mjs';
 
 const apiPrefix = '/api/v1';
@@ -97,29 +96,12 @@ function waitForMatchingApiResponse(page, predicate, { parseJson = true } = {}) 
 async function signInBuyer(page) {
   const workspace = getPlatformWorkspaceSlug();
   await page.goto(`${portalOrigin}/catalog`);
-  await fillBuyerSignIn(page, { workspace, ...getPortalBuyerCredentials() });
-  const previewResponse = waitForApiResponse(page, 'POST', '/auth/workspace-previews');
-  const signInResponse = waitForApiResponse(page, 'POST', '/authentication/sign-in', { parseJson: false });
-  const sessionResponse = waitForApiResponse(page, 'GET', '/session');
-  const contextsResponse = waitForApiResponse(page, 'GET', '/me/access-contexts');
   const accountResponse = waitForApiResponse(page, 'GET', '/client-accounts/me');
   const catalogResponse = waitForApiResponse(page, 'GET', '/catalog-items');
-  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
-  const [preview, signedIn, session, contexts] = await Promise.all([
-    previewResponse,
-    signInResponse,
-    sessionResponse,
-    contextsResponse,
-  ]);
-  expect([preview.status, signedIn.status, session.status, contexts.status]).toEqual(
-    [200, 200, 200, 200],
-  );
-  expect(preview.body.recognized).toBe(true);
-  await chooseBuyerAccessContext(page, workspace, session.body, contexts.body.accessContexts);
+  const sessionBody = await signIn(page, { workspace, ...getPortalBuyerCredentials(), portal: true });
 
   const [account, catalog] = await Promise.all([accountResponse, catalogResponse]);
   expect([account.status, catalog.status]).toEqual([200, 200]);
-  const sessionBody = session.body;
   const accountBody = account.body;
   const catalogBody = catalog.body;
   expect(sessionBody.surface).toBe('PORTAL');
@@ -131,18 +113,7 @@ async function signInBuyer(page) {
 async function signInPlatformAccount(page, credentials, onContextSelected) {
   await page.goto(`${platformOrigin}/sign-in`);
   await expect(page.getByRole('heading', { name: 'Sign in to your workspace' })).toBeVisible();
-  await page.getByLabel('Workspace slug').fill(getPlatformWorkspaceSlug());
-  const previewResponse = waitForApiResponse(page, 'POST', '/auth/workspace-previews');
-  await page.getByRole('button', { name: 'Preview workspace' }).click();
-  const preview = await previewResponse;
-  expect(preview.status).toBe(200);
-  expect(preview.body.recognized).toBe(true);
-  await page.getByLabel('Work email or user ID').fill(credentials.identifier);
-  await page.getByLabel('Password').fill(credentials.password);
-  const sessionResponse = waitForApiResponse(page, 'GET', '/session');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  const session = await sessionResponse;
-  expect(session.status).toBe(200);
+  const session = { body: await signIn(page, { workspace: getPlatformWorkspaceSlug(), ...credentials }) };
   await expect.poll(() => new URL(page.url()).pathname).toBe('/');
   await expect(page.getByRole('heading', { name: 'Active business context' })).toBeVisible();
   const membership = page.getByTestId('eligible-context-select');

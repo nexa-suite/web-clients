@@ -68,17 +68,6 @@
 
     <section class="buyer-surface">
       <div class="access-content">
-        @if (step() === "workspace") {
-          <button
-            class="text-action"
-            type="button"
-            [disabled]="busy()"
-            (click)="goBack()"
-          >
-            <i class="pi pi-arrow-left" aria-hidden="true"></i> Volver
-          </button>
-        }
-
         <header class="access-header">
           <p class="access-eyebrow">PORTAL DE COMPRADORES</p>
           <h1 #stepHeading id="access-heading" tabindex="-1">{{ title() }}</h1>
@@ -97,7 +86,7 @@
 
         @switch (step()) {
           @case ("credentials") {
-            <form class="access-form" (submit)="continueToWorkspace($event)">
+            <form class="access-form" (submit)="authenticate($event)">
               <nexa-text-field
                 id="portal-identifier"
                 label="Correo electrónico"
@@ -107,6 +96,7 @@
                 autoComplete="username"
                 [value]="identifier()"
                 [required]="true"
+                [disabled]="busy()"
                 (valueChange)="identifier.set($event)"
               />
               <nexa-text-field
@@ -117,39 +107,16 @@
                 autoComplete="current-password"
                 [value]="password()"
                 [required]="true"
+                [disabled]="busy()"
                 (valueChange)="password.set($event)"
               />
               <div class="access-inline-utility">
                 <a class="text-action" routerLink="/forgot-password">¿Olvidaste tu contraseña?</a>
               </div>
-              <nexa-button type="submit" size="large" [fullWidth]="true">
-                Continuar
-              </nexa-button>
-            </form>
-          }
-          @case ("workspace") {
-            <p class="access-intro">
-              Escribe el identificador que te dio tu proveedor para iniciar sesión.
-            </p>
-            @if (signInProgress(); as progress) {
-              <p class="access-status" role="status">{{ progress }}</p>
-            }
-            <form class="access-form" (submit)="authenticate($event)">
-              <nexa-text-field
-                id="portal-workspace"
-                label="Identificador del espacio"
-                leadingIcon="pi-building"
-                placeholder="tu-espacio"
-                [value]="workspaceSlug()"
-                [disabled]="busy()"
-                (valueChange)="workspaceSlug.set($event)"
-              />
-              <nexa-button
-                type="submit"
-                size="large"
-                [fullWidth]="true"
-                [loading]="busy()"
-              >
+              @if (signInProgress(); as progress) {
+                <p class="access-status" role="status">{{ progress }}</p>
+              }
+              <nexa-button type="submit" size="large" [fullWidth]="true" [loading]="busy()" [disabled]="busy()">
                 Iniciar sesión
               </nexa-button>
             </form>

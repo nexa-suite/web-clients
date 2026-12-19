@@ -3,6 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, switchMap } from 'rxjs';
 import {
   AuthenticationResponse,
+  BrowserIdentitySignInResponse,
+  IdentitySignInCredentials,
   AccessContextsResponse,
   CsrfTokenResponse,
   SelectAccessContextRequest,
@@ -61,6 +63,22 @@ export class NexaAuthenticationApi {
       this.url(NEXA_AUTH_API_PATHS.signIn),
       request,
       { headers: this.csrfHeaders(token), context: this.policy(true, true) },
+    ));
+  }
+
+  identitySignIn(credentials: IdentitySignInCredentials): Observable<BrowserIdentitySignInResponse> {
+    return this.withBrowserCsrfToken((token) => this.http.post<BrowserIdentitySignInResponse>(
+      this.url(NEXA_AUTH_API_PATHS.browserIdentitySignIn),
+      { ...credentials, surface: this.configuration.surface },
+      { headers: this.csrfHeaders(token), context: this.policy(true, true) },
+    ));
+  }
+
+  selectInitialContext(request: SelectAccessContextRequest): Observable<AuthenticationResponse> {
+    return this.withBrowserCsrfToken((token) => this.http.post<AuthenticationResponse>(
+      this.url(NEXA_AUTH_API_PATHS.browserContextSelection),
+      request,
+      { headers: this.csrfHeaders(token), context: this.policy(true, true, true) },
     ));
   }
 

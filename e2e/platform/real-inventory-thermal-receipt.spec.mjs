@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { signIn } from '../../tooling/playwright/disposable-session.mjs';
 import {
   getPlatformAccountCredentials,
   getPlatformWorkspaceSlug,
@@ -28,12 +29,7 @@ test('records a temperature-excursion receipt after its warehouse photo is avail
   test.skip(!credentials, 'The optional local warehouse identity is not configured.');
 
   await page.goto('/sign-in');
-  await page.getByLabel('Workspace slug').fill(getPlatformWorkspaceSlug());
-  await page.getByRole('button', { name: 'Preview workspace' }).click();
-  await expect(page.getByTestId('workspace-preview')).toBeVisible();
-  await page.getByLabel('Work email or user ID').fill(credentials.identifier);
-  await page.getByLabel('Password').fill(credentials.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await signIn(page, { workspace: getPlatformWorkspaceSlug(), ...credentials });
   await expect.poll(() => new URL(page.url()).pathname).toBe('/');
 
   await page.goto('/inventory');

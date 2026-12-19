@@ -3,8 +3,8 @@ import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute, provideRouter } from "@angular/router";
 import {
   NexaApiError,
-  type SessionResponse,
-  type WorkspacePreviewResponse,
+  type BrowserSignInResult,
+  type AccessContextResponse,
 } from "@nexa/api";
 import { Subject } from "rxjs";
 import { PortalBuyerEligibilityService } from "../../../customer-buyer-relationships/application/public-api";
@@ -13,8 +13,7 @@ import { AccessPageComponent } from "./access-page.component";
 
 describe("AccessPageComponent sign-in", () => {
   async function beginSignIn() {
-    const preview = new Subject<WorkspacePreviewResponse>();
-    const authentication = new Subject<SessionResponse>();
+    const authentication = new Subject<BrowserSignInResult>();
     const signIn = vi.fn(() => authentication);
     TestBed.configureTestingModule({
       imports: [AccessPageComponent],
@@ -25,8 +24,7 @@ describe("AccessPageComponent sign-in", () => {
         {
           provide: PortalSessionStore,
           useValue: {
-            signIn,
-            previewWorkspace: () => preview,
+            identitySignIn: signIn,
             signOutError: signal(""),
             session: signal(null),
           },
@@ -54,16 +52,12 @@ describe("AccessPageComponent sign-in", () => {
     input("portal-password", "synthetic password");
     submit();
     await fixture.whenStable();
-    input("portal-workspace", "disposable-space");
-    submit();
-    await fixture.whenStable();
     return {
       fixture,
       element,
       field,
       input,
       submit,
-      preview,
       authentication,
       signIn,
     };
@@ -78,10 +72,10 @@ describe("AccessPageComponent sign-in", () => {
       new NexaApiError("unauthenticated", 401, {
         detail: "Private provider diagnostics",
       }),
-      "No se pudieron verificar tus datos y tu espacio. Revísalos e inténtalo de nuevo.",
+      "No se pudieron verificar tus credenciales. Revísalas e inténtalo de nuevo.",
     ],
   ])(
-    "keeps the workspace and identity after a sign-in rejection",
+    "keeps the identity and clears the password after a sign-in rejection",
     async (error, expected) => {
       const {
         fixture,
@@ -89,22 +83,12 @@ describe("AccessPageComponent sign-in", () => {
         field,
         input,
         submit,
-        preview,
-        authentication,
+          authentication,
         signIn,
       } = await beginSignIn();
-      expect(
-        element.querySelector('[role="status"]')?.textContent?.trim(),
-      ).toBe("Comprobando tu espacio…");
-      expect(signIn).not.toHaveBeenCalled();
-
-      preview.next({ recognized: true, loginAvailable: true });
-      await vi.waitFor(() => {
-        expect(
-          element.querySelector('[role="status"]')?.textContent?.trim(),
-        ).toBe("Iniciando sesión…");
-      });
-      expect(signIn).toHaveBeenCalledOnce();
+      expect(element.querySelector('[role="status"]')?.textContent?.trim()).toBe("Iniciando sesión…");
+      expect(signIn).toHaveBeenCalledWith({ identifier: "buyer@example.test", password: "synthetic password" });
+      expect(element.querySelector("#portal-workspace")).toBeNull();
 
       authentication.error(error);
       await vi.waitFor(() => {
@@ -115,23 +99,28 @@ describe("AccessPageComponent sign-in", () => {
       expect(field("portal-identifier").value).toBe("buyer@example.test");
       expect(field("portal-password").value).toBe("");
 
-      input("portal-password", "next synthetic password");
-      submit();
-      await fixture.whenStable();
-      expect(field("portal-workspace").value).toBe("disposable-space");
     },
   );
 
-  it("keeps the workspace ready to retry when its preview is rate limited", async () => {
-    const { element, field, preview, signIn } = await beginSignIn();
-    preview.error(new NexaApiError("rate-limited", 429, null));
+  it("shows only authorized supplier contexts after identity validation", async () => {
+    const { element, authentication } = await beginSignIn();
+    const option: AccessContextResponse = {
+      membershipId: "member", tenantId: "supplier", tenantName: "Supplier", tenantSlug: "supplier",
+      workspaceId: "workspace", workspaceName: "Buyer", workspaceSlug: "buyer-workspace",
+    };
+    authentication.next({ outcome: "CONTEXT_SELECTION_REQUIRED", accessContexts: [option] });
     await vi.waitFor(() => {
-      expect(element.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-        "Demasiadas consultas del espacio. Espera unos minutos antes de volver a intentarlo.",
-      );
+      expect(element.querySelector('[data-testid="buyer-access-context"]')?.textContent).toContain("Supplier");
     });
-    expect(field("portal-workspace").value).toBe("disposable-space");
-    expect(field("portal-workspace").disabled).toBe(false);
-    expect(signIn).not.toHaveBeenCalled();
+    expect(element.querySelector("#portal-password")).toBeNull();
+  });
+
+  it("reports when identity has no eligible workspace", async () => {
+    const { element, authentication, field } = await beginSignIn();
+    authentication.next({ outcome: "NO_WORK_CONTEXT" });
+    await vi.waitFor(() => {
+      expect(element.querySelector('[role="alert"]')?.textContent?.trim()).toBe("Tu cuenta no tiene espacios de compra disponibles.");
+    });
+    expect(field("portal-password").value).toBe("");
   });
 });

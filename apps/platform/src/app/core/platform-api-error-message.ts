@@ -25,7 +25,7 @@ export function platformApiErrorMessage(error: unknown, action: PlatformApiActio
         return 'Too many sign-in attempts. Wait a few minutes before trying again.';
       }
       return error.kind === 'unauthenticated'
-        ? 'We could not verify your sign-in details. Check your workspace and credentials and try again.'
+        ? 'We could not verify your sign-in details. Check your credentials and try again.'
         : error.kind === 'forbidden'
           ? 'This browser is not allowed to start a session.'
           : 'Sign in could not be completed. Try again later.';

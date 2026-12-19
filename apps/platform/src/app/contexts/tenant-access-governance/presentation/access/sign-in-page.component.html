@@ -43,138 +43,48 @@
         <form class="auth-form" (submit)="signIn($event)" novalidate>
           <header class="auth-form__header">
             <p class="auth-eyebrow">NEXA OPERATIONS</p>
-            <h1 id="sign-in-heading">Sign in to your workspace</h1>
+            <h1 id="sign-in-heading">{{ contexts() ? 'Choose your workspace' : 'Sign in to your workspace' }}</h1>
             <p class="auth-notice">
-              Verify your organization workspace first, then continue with your work identity.
+              {{ contexts() ? 'Choose an organization you can access.' : 'Use your work email and password to access your organization.' }}
             </p>
           </header>
 
-          <div class="auth-step-group">
-            <nexa-text-field
-              #workspaceField
-              [id]="'workspace-slug'"
-              label="Workspace slug"
-              leadingIcon="pi-building"
-              placeholder="your-workspace"
-              helper="Use the workspace slug supplied by your organization."
-              [value]="workspaceSlug()"
-              [error]="workspaceError()"
-              [required]="true"
-              [disabled]="previewing() || signingIn()"
-              (valueChange)="setWorkspaceSlug($event)"
-            />
-
-            @if (!canSignIn()) {
-              <nexa-button
-                type="submit"
-                variant="secondary"
-                [fullWidth]="true"
-                [loading]="previewing()"
-                [disabled]="signingIn() || previewing()"
-                data-testid="workspace-preview-submit"
-              >
-                Preview workspace
-              </nexa-button>
-            }
-          </div>
-
-          @if (preview(); as workspacePreview) {
-            @if (workspacePreview.recognized && workspacePreview.loginAvailable) {
-              <aside
-                class="workspace-preview"
-                aria-label="Workspace preview"
-                data-testid="workspace-preview"
-              >
-                <div class="workspace-preview__heading">
-                  <div class="workspace-preview__body">
-                    <strong>{{ workspacePreview.displayName || workspaceSlug() }}</strong>
-                    @if (workspacePreview.workspaceUrl) {
-                      <span class="workspace-preview__url">{{ workspacePreview.workspaceUrl }}</span>
-                    }
-                  </div>
-                  <nexa-status-chip tone="success" emphasis="standard">Available</nexa-status-chip>
-                </div>
-                <div class="workspace-preview__actions">
-                  <button
-                    type="button"
-                    class="workspace-preview__switch"
-                    [disabled]="signingIn() || previewing()"
-                    (click)="resetWorkspacePreview()"
-                  >
-                    Check another workspace
-                  </button>
-                </div>
-              </aside>
-
-              <div class="auth-credentials" data-testid="credentials-section">
-                <nexa-text-field
-                  #identityField
-                  [id]="'identifier'"
-                  label="Work email or user ID"
-                  leadingIcon="pi-envelope"
-                  placeholder="name@company.com"
-                  autoComplete="username"
-                  [value]="identifier()"
-                  [required]="true"
+          @if (contexts(); as options) {
+            <div class="auth-credentials" aria-label="Available workspaces">
+              @for (option of options; track option.membershipId) {
+                <nexa-button type="button" variant="secondary" [fullWidth]="true"
                   [disabled]="signingIn()"
-                  (valueChange)="identifier.set($event)"
-                />
-                <nexa-text-field
-                  [id]="'password'"
-                  label="Password"
-                  leadingIcon="pi-lock"
-                  type="password"
-                  autoComplete="current-password"
-                  [value]="password()"
-                  [required]="true"
-                  [disabled]="signingIn()"
-                  (valueChange)="password.set($event)"
-                />
-
-                <div class="auth-inline-utility">
-                  <a class="recovery-link" routerLink="/forgot-password">Forgot your password?</a>
-                </div>
-
-                <nexa-button
-                  type="submit"
-                  [fullWidth]="true"
-                  [loading]="signingIn()"
-                  [disabled]="!canSignIn() || previewing()"
-                  data-testid="sign-in-submit"
-                >
-                  Sign in
+                  data-testid="platform-access-context"
+                  [attr.data-workspace-slug]="option.workspaceSlug"
+                  (click)="selectContext(option)">
+                  {{ option.tenantName }} · {{ option.workspaceName }}
                 </nexa-button>
+              } @empty {
+                <p role="status">No workspace is available. Sign in again.</p>
+              }
+              <button type="button" class="workspace-preview__switch" [disabled]="signingIn()"
+                (click)="cancelContextSelection()">Back to sign in</button>
+            </div>
+          } @else {
+            <div class="auth-credentials" data-testid="credentials-section">
+              <nexa-text-field [id]="'identifier'" label="Work email or user ID" leadingIcon="pi-envelope"
+                placeholder="name@company.com" autoComplete="username" [value]="identifier()"
+                [required]="true" [disabled]="signingIn()" (valueChange)="identifier.set($event)" />
+              <nexa-text-field [id]="'password'" label="Password" leadingIcon="pi-lock" type="password"
+                autoComplete="current-password" [value]="password()" [required]="true"
+                [disabled]="signingIn()" (valueChange)="password.set($event)" />
+              <div class="auth-inline-utility">
+                <a class="recovery-link" routerLink="/forgot-password">Forgot your password?</a>
               </div>
-            } @else {
-              <aside
-                class="workspace-unavailable"
-                role="status"
-                data-testid="workspace-preview-unavailable"
-              >
-                <div class="workspace-unavailable__heading">
-                  <strong>Workspace sign in is unavailable</strong>
-                  <nexa-status-chip tone="warning" emphasis="standard">Unavailable</nexa-status-chip>
-                </div>
-                <small>
-                  The API did not return an available Platform sign-in context for this workspace slug.
-                </small>
-              </aside>
-            }
+              <nexa-button type="submit" [fullWidth]="true" [loading]="signingIn()"
+                [disabled]="signingIn()" data-testid="sign-in-submit">Sign in</nexa-button>
+            </div>
           }
 
           @if (requestError(); as message) {
             <p class="form-error" role="alert">{{ message }}</p>
           }
-
-          <p class="form-status" role="status" aria-live="polite">
-            {{ requestError() ? '' : statusMessage() }}
-          </p>
-
-          @if (!canSignIn()) {
-            <div class="auth-utility-row">
-              <a class="recovery-link" routerLink="/forgot-password">Forgot your password?</a>
-            </div>
-          }
+          <p class="form-status" role="status" aria-live="polite">{{ statusMessage() }}</p>
         </form>
 
         <section

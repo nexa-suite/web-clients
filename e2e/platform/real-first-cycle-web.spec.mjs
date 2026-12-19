@@ -43,16 +43,13 @@ test('shares the sign-in limit across Platform and Buyer without retaining the p
   try {
     const operations = await platform.newPage();
     await operations.goto('http://localhost:4200/sign-in');
-    const workspaceField = operations.getByLabel('Workspace slug');
     const identifierField = operations.getByLabel('Work email or user ID');
     const passwordField = operations.getByLabel('Password');
-    await workspaceField.fill(workspace);
-    await operations.getByTestId('workspace-preview-submit').getByRole('button').click();
     await identifierField.fill(identifier);
     for (let attempt = 0; attempt < 4; attempt++) {
       await passwordField.fill(password);
       const [response] = await Promise.all([
-        apiResponse(operations, '/authentication/sign-in', 'POST'),
+        apiResponse(operations, '/authentication/browser-identity-sign-in', 'POST'),
         operations.getByTestId('sign-in-submit').getByRole('button').click(),
       ]);
       expect(response.status()).toBe(401);
@@ -60,13 +57,12 @@ test('shares the sign-in limit across Platform and Buyer without retaining the p
     }
     await expect(operations.getByRole('alert')).toContainText('We could not verify your sign-in details.');
     await expect(identifierField).toHaveValue(identifier);
-    await expect(workspaceField).toHaveValue(workspace);
 
     const buyer = await portal.newPage();
     await buyer.goto(portalOrigin + '/access');
     await fillBuyerSignIn(buyer, { workspace, identifier, password });
     const [limited] = await Promise.all([
-      apiResponse(buyer, '/authentication/sign-in', 'POST'),
+      apiResponse(buyer, '/authentication/browser-identity-sign-in', 'POST'),
       buyer.getByRole('button', { name: 'Iniciar sesión', exact: true }).click(),
     ]);
     expect(limited.status()).toBe(429);

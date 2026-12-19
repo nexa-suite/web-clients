@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { signIn } from '../../tooling/playwright/disposable-session.mjs';
 import {
   getPlatformAccountCredentials,
   getPlatformWorkspaceSlug,
@@ -13,18 +14,17 @@ test.afterEach(async ({ page }) => {
   }
 });
 
-test('uses the live API for preview, sign in, restored session, and sign out', async ({ page }) => {
+test('uses the live API for identity sign-in, restored session, and sign out', async ({ page }) => {
   const companyOwner = platformAccountDefinitions.find((account) => account.key === 'companyOwner');
   if (!companyOwner) throw new Error('The required company owner account definition is missing.');
 
   const credentials = getPlatformAccountCredentials(companyOwner);
   if (!credentials) throw new Error('The required company owner credentials are unavailable.');
-  const workspaceSlug = getPlatformWorkspaceSlug();
 
   await page.goto('/sign-in');
   await expect(page.getByRole('heading', { name: 'Sign in to your workspace' })).toBeVisible();
   await expect(page).toHaveTitle('Sign in | Nexa Platform');
-  await expect(page.getByLabel('Workspace slug')).toBeVisible();
+  await expect(page.getByLabel('Workspace slug')).toHaveCount(0);
   await expect(page.locator('#main-content')).toHaveCount(1);
   const skipLink = page.getByRole('link', { name: 'Skip to main content' });
   await skipLink.focus();
@@ -50,15 +50,10 @@ test('uses the live API for preview, sign in, restored session, and sign out', a
   expect(enlargedTextOverflow, 'Unexpected sign-in overflow at 200% text size').toBe(false);
   await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
 
-  await page.getByLabel('Workspace slug').fill(workspaceSlug);
-  await page.getByRole('button', { name: 'Preview workspace' }).click();
-  await expect(page.getByTestId('workspace-preview')).toBeVisible();
   await expect(page.locator('input[autocomplete="username"]')).toHaveCount(1);
   await expect(page.locator('input[autocomplete="current-password"]')).toHaveCount(1);
 
-  await page.getByLabel('Work email or user ID').fill(credentials.identifier);
-  await page.getByLabel('Password').fill(credentials.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await signIn(page, { workspace: getPlatformWorkspaceSlug(), ...credentials });
 
   await expect.poll(async () => {
     if (new URL(page.url()).pathname === '/') return 'authenticated';
@@ -135,12 +130,7 @@ for (const account of platformAccountDefinitions.filter((candidate) => candidate
     test.skip(!credentials, 'This optional API integration identity is not configured.');
 
     await page.goto('/sign-in');
-    await page.getByLabel('Workspace slug').fill(getPlatformWorkspaceSlug());
-    await page.getByRole('button', { name: 'Preview workspace' }).click();
-    await expect(page.getByTestId('workspace-preview')).toBeVisible();
-    await page.getByLabel('Work email or user ID').fill(credentials.identifier);
-    await page.getByLabel('Password').fill(credentials.password);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await signIn(page, { workspace: getPlatformWorkspaceSlug(), ...credentials });
 
     await expect.poll(() => new URL(page.url()).pathname).toBe('/');
     await expect(page.getByRole('heading', { name: 'Active business context' })).toBeVisible();

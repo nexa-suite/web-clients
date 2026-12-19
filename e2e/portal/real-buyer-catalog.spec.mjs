@@ -5,8 +5,7 @@ import {
 } from "../../tooling/playwright/local-environment.mjs";
 
 import {
-  chooseBuyerAccessContext,
-  fillBuyerSignIn,
+  signIn,
 } from "../../tooling/playwright/disposable-session.mjs";
 
 const apiOriginPattern = /^http:\/\/(?:localhost|127\.0\.0\.1):(?:4200|4300|8080)\/api\/v1\//;
@@ -76,31 +75,12 @@ function apiResponse(page, path, method = "GET", { parseJson = true } = {}) {
 async function signInBuyer(page) {
   const workspace = getPlatformWorkspaceSlug();
   await page.goto("/catalog");
-  await fillBuyerSignIn(page, { workspace, ...getPortalBuyerCredentials() });
-  const previewResponse = apiResponse(page, "/api/v1/auth/workspace-previews", "POST");
-  const signInResponse = apiResponse(page, "/api/v1/authentication/sign-in", "POST", {
-    parseJson: false,
-  });
-  const sessionResponse = apiResponse(page, "/api/v1/session");
-  const contextsResponse = apiResponse(page, "/api/v1/me/access-contexts");
   const accountResponse = apiResponse(page, "/api/v1/client-accounts/me");
   const catalogResponse = apiResponse(page, "/api/v1/catalog-items");
-  await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click();
-  const [preview, signedIn, session, contexts] = await Promise.all([
-    previewResponse,
-    signInResponse,
-    sessionResponse,
-    contextsResponse,
-  ]);
-  expect([preview.status, signedIn.status, session.status, contexts.status]).toEqual(
-    [200, 200, 200, 200],
-  );
-  expect(preview.body.recognized).toBe(true);
-  await chooseBuyerAccessContext(page, workspace, session.body, contexts.body.accessContexts);
+  const currentSession = await signIn(page, { workspace, ...getPortalBuyerCredentials(), portal: true });
 
   const [account, catalog] = await Promise.all([accountResponse, catalogResponse]);
   expect([account.status, catalog.status]).toEqual([200, 200]);
-  const currentSession = session.body;
   const currentAccount = account.body;
   expect(currentSession.surface).toBe("PORTAL");
   expect(currentAccount.id).toBeTruthy();

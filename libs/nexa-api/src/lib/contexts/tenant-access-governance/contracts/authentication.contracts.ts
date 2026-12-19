@@ -7,6 +7,8 @@ export const NEXA_AUTH_API_PATHS = {
   invitationAcceptance: '/organization-invitation-acceptances',
   csrfToken: '/authentication/csrf',
   signIn: '/authentication/sign-in',
+  browserIdentitySignIn: '/authentication/browser-identity-sign-in',
+  browserContextSelection: '/authentication/browser-access-context-selections',
   refresh: '/authentication/refresh',
   signOut: '/authentication/sign-out',
   session: '/session',
@@ -144,3 +146,15 @@ export interface AccessContextsResponse {
 export interface SelectAccessContextRequest {
   membershipId: string;
 }
+
+export type IdentitySignInCredentials = Omit<SignInRequest, 'workspaceSlug' | 'surface'>;
+
+export type BrowserIdentitySignInResponse =
+  | { outcome: 'SESSION_ESTABLISHED'; session: AuthenticationResponse; accessContexts: readonly AccessContextResponse[] }
+  | { outcome: 'CONTEXT_SELECTION_REQUIRED'; session: null; accessContexts: readonly AccessContextResponse[] }
+  | { outcome: 'NO_WORK_CONTEXT'; session: null; accessContexts: readonly AccessContextResponse[] };
+
+export type BrowserSignInResult =
+  | { outcome: 'SESSION_ESTABLISHED'; session: SessionResponse }
+  | { outcome: 'CONTEXT_SELECTION_REQUIRED'; accessContexts: readonly AccessContextResponse[] }
+  | { outcome: 'NO_WORK_CONTEXT' };

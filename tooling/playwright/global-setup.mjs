@@ -41,6 +41,8 @@ export default async function globalSetup() {
   const requiredOperations = [
     ["/api/v1/auth/workspace-previews", "post"],
     ["/api/v1/authentication/sign-in", "post"],
+    ["/api/v1/authentication/browser-identity-sign-in", "post"],
+    ["/api/v1/authentication/browser-access-context-selections", "post"],
     ["/api/v1/session", "get"],
     ["/api/v1/client-accounts/me", "get"],
     ["/api/v1/client-accounts/{clientAccountId}/addresses", "get"],

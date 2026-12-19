@@ -17,7 +17,7 @@ import { firstValueFrom } from "rxjs";
 import { PortalBuyerEligibilityService } from "../../../customer-buyer-relationships/application/public-api";
 import { PortalSessionStore } from "../../application/public-api";
 
-type AccessStep = "credentials" | "workspace" | "contexts";
+type AccessStep = "credentials" | "contexts";
 
 @Component({
   selector: "portal-access-page",
@@ -42,11 +42,10 @@ export class AccessPageComponent {
     () =>
       ({
         credentials: "Iniciar sesión",
-        workspace: "Identifica tu espacio",
         contexts: "Elige tu espacio",
       })[this.step()],
   );
-  protected readonly workspaceSlug = signal("");
+  private readonly selectingInitialContext = signal(false);
   protected readonly identifier = signal("");
   protected readonly password = signal("");
   protected readonly message = signal("");
@@ -68,78 +67,61 @@ export class AccessPageComponent {
       if (state.status === "authenticated") {
         this.startingMembershipId = this.currentMembershipId();
         this.show("contexts");
-        await this.loadContexts(false);
+        await this.loadContexts();
       }
     } finally {
       if (!this.lifecycle.destroyed) this.busy.set(false);
     }
   }
 
-  protected continueToWorkspace(event: SubmitEvent): void {
+  protected async authenticate(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (this.busy()) return;
     if (!this.identifier().trim() || !this.password()) {
       this.message.set("Introduce tu correo y contraseña.");
       return;
     }
-    this.show("workspace");
-  }
-
-  protected goBack(): void {
-    this.show("credentials");
-    this.password.set("");
-  }
-
-  protected async authenticate(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
-    if (this.busy()) return;
-    const workspaceSlug = this.workspaceSlug().trim();
-    if (!workspaceSlug) {
-      this.message.set("Introduce el identificador de tu espacio de trabajo.");
-      return;
-    }
     this.message.set("");
     this.busy.set(true);
-    this.signInProgress.set("Comprobando tu espacio…");
+    this.signInProgress.set("Iniciando sesión…");
     try {
-      if (
-        !(await this.verifyWorkspace(workspaceSlug)) ||
-        this.lifecycle.destroyed
-      )
+      const result = await firstValueFrom(this.session.identitySignIn({
+        identifier: this.identifier().trim(),
+        password: this.password(),
+      }));
+      if (this.lifecycle.destroyed) return;
+      if (result.outcome === "NO_WORK_CONTEXT") {
+        this.message.set("Tu cuenta no tiene espacios de compra disponibles.");
         return;
-      this.signInProgress.set("Iniciando sesión…");
-      try {
-        const session = await firstValueFrom(
-          this.session.signIn({
-            identifier: this.identifier().trim(),
-            password: this.password(),
-            workspaceSlug,
-          }),
-        );
-        this.startingMembershipId = session.membership?.membershipId;
-      } catch (error) {
-        if (this.lifecycle.destroyed) return;
+      }
+      this.show("contexts");
+      if (result.outcome === "CONTEXT_SELECTION_REQUIRED") {
+        this.selectingInitialContext.set(true);
+        this.contexts.set(result.accessContexts);
+      } else {
+        this.selectingInitialContext.set(false);
+        this.startingMembershipId = result.session.membership?.membershipId;
+        this.contexts.set(null);
+        await this.enterWorkspace();
+      }
+    } catch (error) {
+      if (!this.lifecycle.destroyed) {
         this.show("credentials");
         this.message.set(signInErrorMessage(error));
-        return;
-      } finally {
-        this.password.set("");
       }
-
-      if (this.lifecycle.destroyed) return;
-      this.show("contexts");
-      await this.loadContexts(true);
     } finally {
+      this.password.set("");
       this.signInProgress.set("");
       this.busy.set(false);
     }
   }
 
   protected async refreshContexts(): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || this.selectingInitialContext()) return;
     this.busy.set(true);
     this.message.set("");
     try {
-      await this.loadContexts(false);
+      await this.loadContexts();
     } finally {
       this.busy.set(false);
     }
@@ -150,12 +132,22 @@ export class AccessPageComponent {
     this.busy.set(true);
     this.message.set("");
     try {
-      if (option.membershipId !== this.currentMembershipId())
+      if (this.selectingInitialContext()) {
+        await firstValueFrom(this.session.selectInitialContext(option.membershipId));
+        this.selectingInitialContext.set(false);
+        this.startingMembershipId = option.membershipId;
+      } else if (option.membershipId !== this.currentMembershipId()) {
         await firstValueFrom(this.session.selectAccessContext(option));
+      }
       if (!this.lifecycle.destroyed) await this.enterWorkspace();
     } catch {
       if (this.lifecycle.destroyed) return;
-      if (this.session.captureSessionLease()) {
+      if (this.selectingInitialContext()) {
+        this.selectingInitialContext.set(false);
+        this.contexts.set(null);
+        this.show("credentials");
+        this.message.set("No se pudo confirmar el espacio. Inicia sesión de nuevo.");
+      } else if (this.session.captureSessionLease()) {
         this.contexts.set(null);
         this.message.set(
           "El espacio ya no está disponible. Actualiza la lista para continuar.",
@@ -176,10 +168,10 @@ export class AccessPageComponent {
     this.busy.set(true);
     this.message.set("");
     try {
-      await firstValueFrom(this.session.signOut());
+      if (!this.selectingInitialContext()) await firstValueFrom(this.session.signOut());
+      this.selectingInitialContext.set(false);
       if (this.lifecycle.destroyed) return;
       this.contexts.set(null);
-      this.workspaceSlug.set("");
       this.identifier.set("");
       this.show("credentials");
     } catch {
@@ -200,27 +192,7 @@ export class AccessPageComponent {
     });
   }
 
-  private async verifyWorkspace(workspaceSlug: string): Promise<boolean> {
-    try {
-      const preview = await firstValueFrom(
-        this.session.previewWorkspace(workspaceSlug),
-      );
-      if (preview.recognized === true && preview.loginAvailable !== false)
-        return true;
-      this.message.set(
-        "El espacio no está disponible. Revisa el identificador e inténtalo de nuevo.",
-      );
-    } catch (error) {
-      this.message.set(
-        error instanceof NexaApiError && error.kind === "rate-limited"
-          ? "Demasiadas consultas del espacio. Espera unos minutos antes de volver a intentarlo."
-          : "No se pudo consultar el espacio. Inténtalo de nuevo.",
-      );
-    }
-    return false;
-  }
-
-  private async loadContexts(enterIfOnlyCurrent: boolean): Promise<void> {
+  private async loadContexts(): Promise<void> {
     this.contexts.set(null);
     let contexts: readonly AccessContextResponse[];
     try {
@@ -242,13 +214,7 @@ export class AccessPageComponent {
 
     if (this.lifecycle.destroyed) return;
     this.contexts.set(contexts);
-    if (
-      enterIfOnlyCurrent &&
-      contexts.length === 1 &&
-      contexts[0].membershipId === this.currentMembershipId()
-    ) {
-      await this.enterWorkspace();
-    }
+
   }
 
   private async enterWorkspace(): Promise<void> {
@@ -300,5 +266,5 @@ function signInErrorMessage(error: unknown): string {
   ) {
     return "No se pudo completar el acceso. Inténtalo de nuevo.";
   }
-  return "No se pudieron verificar tus datos y tu espacio. Revísalos e inténtalo de nuevo.";
+  return "No se pudieron verificar tus credenciales. Revísalas e inténtalo de nuevo.";
 }
