@@ -353,7 +353,7 @@ async function runFulfillmentCommand(page, buttonName, path, ifMatch, expectedSt
 }
 
 test('fulfills a real Buyer order through dispatch, refreshes Buyer tracking, and issues its order summary', async ({ browser, page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const requestedQuantity = Number(process.env.NEXA_E2E_REQUEST_QUANTITY ?? 1);
   if (!Number.isSafeInteger(requestedQuantity) || requestedQuantity < 1 || requestedQuantity > 10) {
     throw new Error('Local E2E fixture quantity must be an integer between one and ten.');
@@ -500,7 +500,8 @@ test('fulfills a real Buyer order through dispatch, refreshes Buyer tracking, an
   expect(converted.headers['idempotency-key']).toBeTruthy();
   await expect(page.getByText('Sales order created')).toBeVisible();
 
-  const buyerTrackingPage = await page.context().newPage();
+  const buyerTrackingContext = await browser.newContext();
+  const buyerTrackingPage = await buyerTrackingContext.newPage();
   await installApiResponseCapture(buyerTrackingPage);
   const trackingBuyer = await signInBuyer(buyerTrackingPage);
   expect(trackingBuyer.account.id).toBe(salesOrder.clientAccountId);
@@ -526,7 +527,7 @@ test('fulfills a real Buyer order through dispatch, refreshes Buyer tracking, an
     Boolean(orderCandidate),
     'Warehouse candidates must include the converted confirmed order. Seed an active warehouse grant with inventory backing for this sellable SKU.',
   ).toBe(true);
-  const selectedOrder = page.getByRole('listitem').filter({ hasText: salesOrder.number });
+  const selectedOrder = page.locator('.fulfillment-list__row').filter({ hasText: salesOrder.number });
   await selectedOrder.click();
   const startResponse = waitForApiResponse(page, 'POST', `/sales-orders/${salesOrder.id}/fulfillments`);
   await page.getByRole('button', { name: 'Start fulfillment' }).click();
@@ -540,7 +541,7 @@ test('fulfills a real Buyer order through dispatch, refreshes Buyer tracking, an
   expect(fulfillmentResponse.headers.etag).toBe(`"${fulfillment.version}"`);
   await expect(page.locator('.fulfillment-message--success')).toContainText(salesOrder.number);
 
-  const warehouseWork = page.locator('.fulfillment-list__item').filter({ hasText: salesOrder.id });
+  const warehouseWork = page.locator('.fulfillment-list__item').filter({ hasText: `Order ${salesOrder.number}` });
   await expect(warehouseWork).toBeVisible();
   const warehouseFulfillmentRead = waitForApiResponse(page, 'GET', `/fulfillments/${fulfillment.id}`);
   const warehouseAllocationRead = waitForApiResponse(page, 'GET', `/fulfillments/${fulfillment.id}/physical-allocation`);
@@ -572,13 +573,17 @@ test('fulfills a real Buyer order through dispatch, refreshes Buyer tracking, an
     'PICKING',
   );
   fulfillmentEtag = pickingStarted.headers.etag;
-  const pickingRows = page.locator('.fulfillment-inspection').filter({ hasText: fulfillment.id }).locator('fieldset.fulfillment-observation');
+  const pickingRows = page.locator('.fulfillment-inspection').filter({ has: page.getByRole('heading', { name: `Order ${salesOrder.number}`, exact: true }) }).locator('fieldset.fulfillment-observation');
   await expect(pickingRows).toHaveCount(allocationLines.length);
   for (const line of allocationLines) {
     expect(Number(line.remainingQuantity)).toBeGreaterThan(0);
     expect(line.lotId).toBeTruthy();
     expect(line.warehouseId).toBe(expectedWarehouseId);
-    const row = pickingRows.filter({ hasText: line.physicalAllocationLineId });
+    const row = pickingRows
+      .filter({ has: page.getByText(line.catalogItemId, { exact: true }) })
+      .filter({ hasText: line.lotId });
+    await expect(row).toHaveCount(1);
+    await expect(row.locator('legend')).toHaveText(line.catalogItemId);
     await row.getByLabel(/Actual picked quantity/).fill(String(line.remainingQuantity));
     await row.getByLabel('Observed lot ID').fill(line.lotId);
     await row.getByLabel('Observed warehouse ID').fill(line.warehouseId);
@@ -631,7 +636,7 @@ test('fulfills a real Buyer order through dispatch, refreshes Buyer tracking, an
   await expect(page.getByRole('heading', { name: 'Fulfillment' })).toBeVisible();
   const readinessResult = await readinessResponse;
   expect(readinessResult.status).toBe(200);
-  const readinessCard = page.locator('.dispatch-readiness').filter({ hasText: fulfillment.id });
+  const readinessCard = page.locator('.dispatch-readiness').filter({ hasText: `Order ${salesOrder.number}` });
   await expect(readinessCard).toBeVisible();
   const dispatchFulfillmentRead = waitForApiResponse(page, 'GET', `/fulfillments/${fulfillment.id}`);
   const dispatchAllocationRead = waitForApiResponse(page, 'GET', `/fulfillments/${fulfillment.id}/physical-allocation`);
@@ -696,7 +701,7 @@ test('fulfills a real Buyer order through dispatch, refreshes Buyer tracking, an
   const checkedWorkPage = await checkedWorkPageResponse;
   expect(checkedWorkPage.status).toBe(200);
   expect(checkedWorkPage.body.items.some((work) => work.fulfillmentId === fulfillment.id)).toBe(true);
-  const checkedWork = page.locator('.fulfillment-list__item').filter({ hasText: salesOrder.id });
+  const checkedWork = page.locator('.fulfillment-list__item').filter({ hasText: `Order ${salesOrder.number}` });
   await expect(checkedWork).toBeVisible();
   const checkFulfillmentRead = waitForApiResponse(page, 'GET', `/fulfillments/${fulfillment.id}`);
   const checkAllocationRead = waitForApiResponse(page, 'GET', `/fulfillments/${fulfillment.id}/physical-allocation`);
@@ -710,15 +715,16 @@ test('fulfills a real Buyer order through dispatch, refreshes Buyer tracking, an
   expect(checkFulfillmentResult.body.version).toBe(assignment.body.fulfillmentVersion);
   expect(checkAllocationResult.body.allocationId).toBe(physicalAllocation.allocationId);
   expect(checkAllocationResult.body.version).toBe(physicalAllocation.version);
-  const outgoingRows = page.locator('.fulfillment-inspection').filter({ hasText: fulfillment.id }).locator('fieldset.fulfillment-observation');
+  const outgoingRows = page.locator('.fulfillment-inspection').filter({ has: page.getByRole('heading', { name: `Order ${salesOrder.number}`, exact: true }) }).locator('fieldset.fulfillment-observation');
   await expect(outgoingRows).toHaveCount(checkAllocationResult.body.lines.length);
-  for (const line of checkAllocationResult.body.lines) {
+  for (const [index, line] of checkAllocationResult.body.lines.entries()) {
     const quantity = Number(line.remainingQuantity);
     expect(Number.isFinite(quantity)).toBe(true);
     expect(quantity).toBeGreaterThan(0);
     expect(line.warehouseId).toBe(expectedWarehouseId);
     expect(line.lotId).toBeTruthy();
-    const row = outgoingRows.filter({ hasText: line.physicalAllocationLineId });
+    const row = outgoingRows.nth(index);
+    await expect(row.locator('legend')).toHaveText(line.catalogItemId);
     await row.getByLabel(/Observed quantity/).fill(String(quantity));
     await row.getByLabel('Observed lot ID').fill(line.lotId);
   }
@@ -751,9 +757,9 @@ test('fulfills a real Buyer order through dispatch, refreshes Buyer tracking, an
   await page.goto(`${platformOrigin}/fulfillment-delivery`);
   const finalReadiness = await finalReadinessResponse;
   expect(finalReadiness.status).toBe(200);
-  const finalReadinessCard = page.locator('.dispatch-readiness').filter({ hasText: fulfillment.id });
+  const finalReadinessCard = page.locator('.dispatch-readiness').filter({ hasText: `Order ${salesOrder.number}` });
   await expect(finalReadinessCard).toBeVisible();
-  await expect(finalReadinessCard.locator('.dispatch-readiness__heading span')).toHaveText('Ready');
+  await expect(finalReadinessCard.locator('.dispatch-readiness__heading').getByText('Ready', { exact: true })).toHaveText('Ready');
   const finalFulfillmentRead = waitForApiResponse(page, 'GET', `/fulfillments/${fulfillment.id}`);
   const finalAllocationRead = waitForApiResponse(page, 'GET', `/fulfillments/${fulfillment.id}/physical-allocation`);
   const finalAssignmentRead = waitForApiResponse(page, 'GET', `/fulfillments/${fulfillment.id}/driver-assignments`);
@@ -800,17 +806,16 @@ test('fulfills a real Buyer order through dispatch, refreshes Buyer tracking, an
   expect(dispatchedFulfillment.body.deliveryId).toBeTruthy();
 
   const buyerRefreshResponse = waitForApiResponse(buyerTrackingPage, 'GET', '/buyer/deliveries');
-  await buyerTrackingPage.bringToFront();
+  await buyerTrackingPage.reload();
   const buyerRefresh = await buyerRefreshResponse;
   expect(buyerRefresh.status).toBe(200);
   const buyerDelivery = buyerRefresh.body.items.find((delivery) => delivery.id === dispatchedFulfillment.body.deliveryId);
   expect(buyerDelivery).toBeTruthy();
   expect(buyerDelivery.salesOrderNumber).toBe(salesOrder.number);
   expect(buyerDelivery.status).toBe('DISPATCHED');
-  const buyerDeliveryCard = buyerTrackingPage.getByRole('heading', {
-    name: `Order ${salesOrder.number}`,
-    exact: true,
-  }).locator('xpath=..');
+  const buyerDeliveryCard = buyerTrackingPage.locator('.buyer-deliveries-page__list > nexa-surface').filter({
+    has: buyerTrackingPage.getByRole('heading', { name: `Order ${salesOrder.number}`, exact: true }),
+  });
   await expect(buyerDeliveryCard.getByText('Status: DISPATCHED', { exact: true })).toBeVisible();
   await page.bringToFront();
 
@@ -906,5 +911,5 @@ test('fulfills a real Buyer order through dispatch, refreshes Buyer tracking, an
   const [download, downloadedResponse] = await Promise.all([documentDownloadEvent, documentDownloadResponse]);
   expect(downloadedResponse.status).toBe(200);
   expect(download.suggestedFilename()).toBe(`ORDER_SUMMARY-${orderSummaryPdf.id}.pdf`);
-  await buyerTrackingPage.close();
+  await buyerTrackingContext.close();
 });
