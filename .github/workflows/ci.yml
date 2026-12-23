@@ -120,7 +120,7 @@ jobs:
           RUN_EVENT: ${{ github.event_name }}
         run: |
           # Pin the published 1.0.0-rc.1 API migration candidate for baseline runs.
-          api_sha=be389b2d3bd07457e7bcc6363c21080f1f05e936
+          api_sha=227dc2a734a869389b7226657f2522a9dbd222be
           if [[ "$RUN_EVENT" == workflow_dispatch ]]; then
             api_sha="$API_CANDIDATE_SHA"
           fi
